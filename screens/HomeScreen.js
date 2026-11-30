@@ -28,7 +28,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
-import { apiGet } from '../services/api';
+import { apiGet, resolveMediaUrl } from '../services/api';
 import AnalogClockModal, {
   formatClockString,
   parseOperatingHours,
@@ -568,6 +568,21 @@ function SocialStatusModal({ initialIndex, onClose }) {
   );
 }
 
+function getAppFontFamily(fontName) {
+  if (!fontName) return undefined;
+  const f = String(fontName).toLowerCase().trim();
+  if (f.includes('mono')) return Platform.OS === 'ios' ? 'Courier' : 'monospace';
+  if (f.includes('serif') || f.includes('playfair')) return Platform.OS === 'ios' ? 'Georgia' : 'serif';
+  if (f.includes('signature') || f.includes('caveat')) return Platform.OS === 'ios' ? 'Snell Roundhand' : 'sans-serif-medium';
+  if (f.includes('outfit')) return Platform.select({ ios: 'Outfit', android: 'Outfit', default: undefined });
+  if (f.includes('jakarta')) return Platform.select({ ios: 'Plus Jakarta Sans', android: 'PlusJakartaSans-Bold', default: undefined });
+  if (f.includes('inter')) return Platform.select({ ios: 'Inter', android: 'Inter-Medium', default: undefined });
+  if (f.includes('poppins')) return Platform.select({ ios: 'Poppins', android: 'Poppins-Medium', default: undefined });
+  if (f.includes('montserrat')) return Platform.select({ ios: 'Montserrat', android: 'Montserrat-Medium', default: undefined });
+  if (f.includes('roboto')) return Platform.select({ ios: 'Roboto', android: 'Roboto', default: undefined });
+  return undefined;
+}
+
 function MergeSlide({ index, slide, scrollX }) {
   const input = [(index - 1) * SLIDE_WIDTH, index * SLIDE_WIDTH, (index + 1) * SLIDE_WIDTH];
 
@@ -649,50 +664,72 @@ function MergeSlide({ index, slide, scrollX }) {
     ? (typeof rawBg === 'string' ? { uri: rawBg } : rawBg)
     : fallback.bg;
 
-  const frontSource = !frontErr && rawFront
+  const frontSource = (!frontErr && rawFront && slide.showCutout !== false)
     ? (typeof rawFront === 'string' ? { uri: rawFront } : rawFront)
-    : (slide.isCustom ? null : fallback.front);
+    : (slide.isCustom ? null : (slide.showCutout !== false ? fallback.front : null));
 
   const subText = slide.sub || (Array.isArray(slide.subLines) ? slide.subLines.join(' ') : slide.subLines);
-  const hasText = Boolean(slide.tag || (slide.lines && slide.lines.length > 0) || subText || slide.cta);
+  const showBadge = slide.showBadge !== false && Boolean(slide.tag && slide.tag.trim());
+  const showTitle = slide.showTitle !== false && Array.isArray(slide.lines) && slide.lines.some((l) => l && l.trim());
+  const showSubtitle = slide.showSubtitle !== false && Boolean(subText && subText.trim());
+  const showCta = slide.showCta !== false && Boolean(slide.cta && slide.cta.trim());
+  const hasText = showBadge || showTitle || showSubtitle || showCta;
 
   return (
     <Animated.View pointerEvents="none" style={[styles.slide, animStyle]}>
-      {/* LAYER 1: Background Image */}
+      {/* LAYER 1: Background Image with Opacity & Movement */}
       <Animated.View style={[styles.slideBgWrap, bgStyle]}>
         <Image
           source={bgSource}
-          style={styles.slideImage}
+          style={[
+            styles.slideImage,
+            {
+              opacity: slide.bgOpacity !== undefined ? Number(slide.bgOpacity) / 100 : 1,
+              transform: [
+                { translateX: slide.bgOffsetX !== undefined ? Number(slide.bgOffsetX) : 0 },
+                { translateY: slide.bgOffsetY !== undefined ? Number(slide.bgOffsetY) : 0 },
+                { scale: slide.bgScale !== undefined ? Number(slide.bgScale) : 1 },
+              ],
+            },
+          ]}
           contentFit="cover"
           onError={() => setBgErr(true)}
         />
-        {hasText ? (
-          <LinearGradient
-            colors={[
-              'rgba(255, 255, 255, 0.78)',
-              'rgba(255, 255, 255, 0.56)',
-              'rgba(255, 255, 255, 0.22)',
-              'rgba(255, 255, 255, 0.0)',
-            ]}
-            locations={[0, 0.28, 0.55, 0.82]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            pointerEvents="none"
-            style={styles.slideOverlayGradient}
-          />
-        ) : null}
+        {/* Dynamic Opacity & Color Gradient Overlay */}
+        <LinearGradient
+          colors={
+            slide.overlayColor
+              ? [slide.overlayColor, 'transparent']
+              : [
+                  'rgba(255, 255, 255, 0.82)',
+                  'rgba(255, 255, 255, 0.58)',
+                  'rgba(255, 255, 255, 0.22)',
+                  'rgba(255, 255, 255, 0.0)',
+                ]
+          }
+          locations={[0, 0.32, 0.62, 0.92]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          pointerEvents="none"
+          style={[
+            styles.slideOverlayGradient,
+            slide.overlayOpacity !== undefined ? { opacity: Number(slide.overlayOpacity) / 100 } : null,
+          ]}
+        />
       </Animated.View>
 
-      {/* LAYER 2: Foreground Cutout Image (Scooter & Rider) */}
+      {/* LAYER 2: Foreground Cutout Image (Scooter & Rider) - ONLY when enabled */}
       {frontSource ? (
         <Animated.View
           style={[
             styles.slideFrontWrap,
             {
-              width: slide.frontWidth || CUTOUT_W,
-              height: slide.frontHeight || CUTOUT_H,
-              right: slide.frontRight ?? 0,
-              bottom: slide.frontBottom ?? 16,
+              width: slide.frontWidth || slide.cutoutWidth || CUTOUT_W,
+              height: slide.frontHeight || slide.cutoutHeight || CUTOUT_H,
+              right: slide.frontRight ?? slide.cutoutRight ?? 0,
+              bottom: slide.frontBottom ?? slide.cutoutBottom ?? 16,
+              transform: [{ scale: slide.cutoutScale ?? 1 }],
+              zIndex: slide.depthEffect ? 6 : 3,
             },
             frontStyle,
           ]}
@@ -708,27 +745,87 @@ function MergeSlide({ index, slide, scrollX }) {
 
       {/* LAYER 3: Text Lines, Tag, Subtext & CTA Button */}
       {hasText ? (
-        <Animated.View style={[styles.slideCopyWrap, copyStyle]}>
+        <Animated.View
+          style={[
+            styles.slideCopyWrap,
+            {
+              left: slide.textOffsetX !== undefined ? Number(slide.textOffsetX) : 18,
+              top: slide.textOffsetY !== undefined ? Number(slide.textOffsetY) : 48,
+              bottom: undefined,
+              width: `${slide.textWidthPercent || 92}%`,
+              maxWidth: `${slide.textWidthPercent || 92}%`,
+            },
+            copyStyle,
+          ]}
+        >
           <View style={styles.slideHeadlineBlock}>
-            {slide.tag ? (
-              <View style={styles.slideTagPill}>
+            {showBadge ? (
+              <View style={[styles.slideTagPill, slide.badgeBg ? { backgroundColor: slide.badgeBg } : null]}>
                 <View style={styles.slideAccentDot} />
-                <Text style={styles.slideTagText}>{slide.tag}</Text>
+                <Text style={[styles.slideTagText, slide.badgeColor ? { color: slide.badgeColor } : null]}>
+                  {slide.tag}
+                </Text>
               </View>
             ) : null}
-            {slide.lines?.map((line, i) => (
-              <Text key={`${line}-${i}`} style={styles.slideHeadlineText}>
-                {line}
+            {showTitle &&
+              slide.lines?.map((line, i) => (
+                <Text
+                  key={`${line}-${i}`}
+                  style={[
+                    styles.slideHeadlineText,
+                    slide.titleSize ? { fontSize: Number(slide.titleSize), lineHeight: Number(slide.titleSize) * 1.25 } : null,
+                    slide.titleColor ? { color: slide.titleColor } : null,
+                    slide.titleOpacity !== undefined ? { opacity: Number(slide.titleOpacity) / 100 } : null,
+                    getAppFontFamily(slide.fontFamily || slide.fontStyle) ? { fontFamily: getAppFontFamily(slide.fontFamily || slide.fontStyle) } : null,
+                    (String(slide.fontStyle || '').includes('bold') || String(slide.fontFamily || '').includes('bold')) ? { fontWeight: '900' } : null,
+                  ]}
+                >
+                  {line}
+                </Text>
+              ))}
+            {showSubtitle && subText ? (
+              <Text
+                style={[
+                  styles.slideSubText,
+                  slide.subtitleSize ? { fontSize: Number(slide.subtitleSize), lineHeight: Number(slide.subtitleSize) * 1.3 } : null,
+                  slide.subtitleColor ? { color: slide.subtitleColor } : null,
+                  slide.subOpacity !== undefined ? { opacity: Number(slide.subOpacity) / 100 } : null,
+                  getAppFontFamily(slide.fontFamily || slide.fontStyle) ? { fontFamily: getAppFontFamily(slide.fontFamily || slide.fontStyle) } : null,
+                ]}
+              >
+                {subText}
               </Text>
-            ))}
-            {subText ? (
-              <Text style={styles.slideSubText}>{subText}</Text>
             ) : null}
           </View>
 
-          <View style={styles.slideCtaBtn}>
-            <Text style={styles.slideCtaText}>{slide.cta || 'Rent EV'}</Text>
-          </View>
+          {showCta ? (
+            <View
+              style={[
+                styles.slideCtaBtn,
+                slide.ctaBg ? { backgroundColor: slide.ctaBg } : null,
+                slide.ctaRadius !== undefined ? { borderRadius: Number(slide.ctaRadius) } : null,
+                (slide.ctaOffsetX || slide.ctaOffsetY)
+                  ? {
+                      transform: [
+                        { translateX: Number(slide.ctaOffsetX || 0) },
+                        { translateY: Number(slide.ctaOffsetY || 0) },
+                      ],
+                    }
+                  : null,
+                { zIndex: 12 },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.slideCtaText,
+                  slide.ctaTextColor ? { color: slide.ctaTextColor } : null,
+                  slide.ctaFontSize !== undefined ? { fontSize: Number(slide.ctaFontSize) } : null,
+                ]}
+              >
+                {slide.cta}
+              </Text>
+            </View>
+          ) : null}
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -1440,11 +1537,6 @@ function BookingCalendarModal({
 }
 
 export default function HomeScreen({
-  const [fontsLoaded] = useFonts({
-    Caveat_400Regular,
-    Caveat_600SemiBold,
-    Caveat_700Bold,
-  });
   selectedZone,
   calendarTriggerTick,
   onOpenLocation,
@@ -1461,6 +1553,11 @@ export default function HomeScreen({
   onOpenBms,
   hasUnread,
 }) {
+  const [fontsLoaded] = useFonts({
+    Caveat_400Regular,
+    Caveat_600SemiBold,
+    Caveat_700Bold,
+  });
   const insets = useSafeAreaInsets();
   const [vehicles, setVehicles] = useState(VEHICLES);
   const [packageId, setPackageId] = useState('daily');
@@ -1841,45 +1938,96 @@ export default function HomeScreen({
               const frontImg = s.front || s.front_image || s.front_url;
               const hasCustomFront = Boolean(frontImg);
 
+              // Title handling: if showTitle is explicitly false, or empty string, respect it
               let lines = [];
-              if (Array.isArray(s.lines) && s.lines.length > 0) {
+              if (s.showTitle === false) {
+                lines = [];
+              } else if (s.title !== undefined) {
+                lines = s.title.trim() ? s.title.split('\n') : [];
+              } else if (Array.isArray(s.lines)) {
                 lines = s.lines;
-              } else if (s.title && s.title.trim()) {
-                lines = s.title.split('\n');
               } else if (!hasCustomBg) {
                 lines = fallback.lines || [];
               }
 
-              let subLines = [];
-              if (Array.isArray(s.subLines) && s.subLines.length > 0) {
-                subLines = s.subLines;
-              } else if (s.subtitle && s.subtitle.trim()) {
-                subLines = [s.subtitle.trim()];
-              } else if (s.sub && s.sub.trim()) {
-                subLines = [s.sub.trim()];
+              // Subtitle handling: if showSubtitle is explicitly false, or empty string, respect it
+              let sub = '';
+              if (s.showSubtitle === false) {
+                sub = '';
+              } else if (s.subtitle !== undefined) {
+                sub = s.subtitle;
+              } else if (s.sub !== undefined) {
+                sub = s.sub;
               } else if (!hasCustomBg) {
-                subLines = fallback.subLines || [];
+                sub = fallback.sub || '';
               }
 
-              const sub = s.sub !== undefined && s.sub !== ''
-                ? s.sub
-                : (s.subtitle !== undefined && s.subtitle !== '' ? s.subtitle : (hasCustomBg ? '' : fallback.sub));
-              const cta = s.cta !== undefined && s.cta !== '' ? s.cta : (hasCustomBg ? 'Rent EV' : fallback.cta);
-              const tag = s.tag !== undefined && s.tag !== '' ? s.tag : (hasCustomBg ? '' : fallback.tag);
+              // Tag / Badge
+              let tag = '';
+              if (s.showBadge === false || s.showTag === false) {
+                tag = '';
+              } else if (s.tag !== undefined) {
+                tag = s.tag;
+              } else if (!hasCustomBg) {
+                tag = fallback.tag || '';
+              }
+
+              // CTA button
+              let cta = '';
+              if (s.showCta === false) {
+                cta = '';
+              } else if (s.cta !== undefined) {
+                cta = s.cta;
+              } else if (!hasCustomBg) {
+                cta = fallback.cta || '';
+              }
 
               return {
                 id: s.id || `home-${idx}`,
                 kind: s.kind || (hasCustomBg ? 'custom' : fallback.kind),
                 bg: hasCustomBg ? resolveMediaUrl(bannerImg) : fallback.bg,
-                front: hasCustomFront ? resolveMediaUrl(frontImg) : (hasCustomBg ? null : fallback.front),
-                frontWidth: s.frontWidth || CUTOUT_W,
-                frontHeight: s.frontHeight || CUTOUT_H,
-                frontRight: s.frontRight ?? 0,
-                frontBottom: s.frontBottom ?? 16,
+                front: (hasCustomFront && s.showCutout !== false) ? resolveMediaUrl(frontImg) : null,
+                showCutout: s.showCutout !== false && hasCustomFront,
+                frontWidth: s.cutoutWidth || s.frontWidth || CUTOUT_W,
+                frontHeight: s.cutoutHeight || s.frontHeight || CUTOUT_H,
+                frontRight: s.cutoutRight ?? s.frontRight ?? 0,
+                frontBottom: s.cutoutBottom ?? s.frontBottom ?? 16,
+                cutoutScale: s.cutoutScale ?? 1,
                 tag,
+                badgeBg: s.badgeBg,
+                badgeColor: s.badgeColor,
+                showBadge: s.showBadge !== false && Boolean(tag),
                 lines,
+                showTitle: s.showTitle !== false && lines.length > 0,
+                titleSize: s.titleFontSize || s.titleSize,
+                titleColor: s.titleColor,
+                titleOpacity: s.titleOpacity !== undefined ? Number(s.titleOpacity) : 100,
                 sub,
+                showSubtitle: s.showSubtitle !== false && Boolean(sub),
+                subtitleSize: s.subFontSize || s.subtitleSize,
+                subtitleColor: s.subColor || s.subtitleColor,
+                subOpacity: s.subOpacity !== undefined ? Number(s.subOpacity) : 100,
                 cta,
+                showCta: s.showCta !== false && Boolean(cta),
+                ctaLink: s.ctaLink || s.buttonLink || 'Rent Screen',
+                ctaBg: s.ctaBg,
+                ctaTextColor: s.ctaTextColor,
+                ctaFontSize: s.ctaFontSize,
+                ctaRadius: s.ctaRadius,
+                textOffsetY: s.textOffsetY !== undefined ? Number(s.textOffsetY) : 48,
+                textOffsetX: s.textOffsetX !== undefined ? Number(s.textOffsetX) : 18,
+                textWidthPercent: s.textWidthPercent || 92,
+                depthEffect: Boolean(s.depthEffect),
+                ctaOffsetX: s.ctaOffsetX !== undefined ? Number(s.ctaOffsetX) : 0,
+                ctaOffsetY: s.ctaOffsetY !== undefined ? Number(s.ctaOffsetY) : 0,
+                fontStyle: s.fontStyle || 'signature',
+                fontFamily: s.fontFamily || s.fontStyle || 'signature',
+                bgOpacity: s.bgOpacity !== undefined ? Number(s.bgOpacity) : 100,
+                bgOffsetX: s.bgOffsetX !== undefined ? Number(s.bgOffsetX) : 0,
+                bgOffsetY: s.bgOffsetY !== undefined ? Number(s.bgOffsetY) : 0,
+                bgScale: s.bgScale !== undefined ? Number(s.bgScale) : 1,
+                overlayColor: s.overlayColor,
+                overlayOpacity: s.overlayOpacity !== undefined ? Number(s.overlayOpacity) : 75,
                 isCustom: hasCustomBg,
               };
             });
@@ -2678,9 +2826,9 @@ const styles = StyleSheet.create({
   slideCopyWrap: {
     position: 'absolute',
     left: 18,
-    bottom: 46,
-    width: SCREEN_W * 0.58,
-    maxWidth: SCREEN_W * 0.58,
+    top: 48,
+    width: '92%',
+    maxWidth: '92%',
     zIndex: 20,
   },
   navratriEmblem: {

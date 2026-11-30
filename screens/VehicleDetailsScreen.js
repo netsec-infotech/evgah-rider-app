@@ -507,13 +507,9 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
   const [addAddressSheetOpen, setAddAddressSheetOpen] = useState(false);
   const [addressCategoryTag, setAddressCategoryTag] = useState('HOME'); // 'HOME' | 'WORK' | 'OTHERS'
   const [localityDraft, setLocalityDraft] = useState('vadodara');
-  const [completeAddressDraft, setCompleteAddressDraft] = useState(
-    'Gotri - Bhayli Road, Bhayli, Vadodara, Gujarat 391410, India'
-  );
+  const [completeAddressDraft, setCompleteAddressDraft] = useState('');
   const [savedAddresses, setSavedAddresses] = useState(INITIAL_SAVED_ADDRESSES);
-  const [mapAddressDraft, setMapAddressDraft] = useState(
-    'Gotri - Bhayli Road, Bhayli, Vadodara, Gujarat 391410, India'
-  );
+  const [mapAddressDraft, setMapAddressDraft] = useState('');
   const [editingAddressId, setEditingAddressId] = useState(null);
   const [thingsKeepInMindOpen, setThingsKeepInMindOpen] = useState(false);
 
@@ -1494,12 +1490,19 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
                         >
                           {cleanAddressText(flexiPickupAddress)}
                         </Text>
-                      ) : null}
+                      ) : (
+                        <Text
+                          style={[styles.flexiSelectedAddressText, { color: '#94A3B8', fontWeight: '500' }]}
+                          numberOfLines={1}
+                        >
+                          Select vehicle pickup location
+                        </Text>
+                      )}
                     </View>
 
                     <View style={styles.flexiAddAddressBtn}>
                       <Text style={styles.flexiAddAddressText}>
-                        {flexiPickupAddress ? 'Change' : 'Add address'}
+                        {flexiPickupAddress ? 'Change' : 'Select'}
                       </Text>
                       <Ionicons
                         name="chevron-forward"
@@ -1555,12 +1558,19 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
                           >
                             {cleanAddressText(flexiDropAddress)}
                           </Text>
-                        ) : null}
+                        ) : (
+                          <Text
+                            style={[styles.flexiSelectedAddressText, { color: '#94A3B8', fontWeight: '500' }]}
+                            numberOfLines={1}
+                          >
+                            Select vehicle drop-off location
+                          </Text>
+                        )}
                       </View>
 
                       <View style={styles.flexiAddAddressBtn}>
                         <Text style={styles.flexiAddAddressText}>
-                          {flexiDropAddress ? 'Change' : 'Add drop address'}
+                          {flexiDropAddress ? 'Change' : 'Select'}
                         </Text>
                         <Ionicons
                           name="chevron-forward"
@@ -2259,7 +2269,7 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
               onPress={() => {
                 setEditingAddressId(null);
                 setMapAddressDraft(
-                  cleanAddressText(flexiPickupAddress || flexiDropAddress || 'Gotri - Bhayli Road, Bhayli, Vadodara, Gujarat 391410, India')
+                  cleanAddressText(flexiPickupAddress || flexiDropAddress || '')
                 );
                 setAddressSheetOpen(false);
                 setMapPickerOpen(true);

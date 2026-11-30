@@ -11,8 +11,8 @@
  * @param {string} [fallback]
  * @returns {string}
  */
-export function cleanAddressText(addr, fallback = 'Gotri - Bhayli Road, Bhayli, Vadodara, Gujarat 391410, India') {
-  if (!addr || typeof addr !== 'string') return fallback;
+export function cleanAddressText(addr, fallback = '') {
+  if (!addr || typeof addr !== 'string') return fallback || '';
 
   // Match standard Plus Codes (e.g. 746R+56R, 74RD+9X, 8FW4+V2 Vadodara)
   let cleaned = addr
@@ -24,7 +24,7 @@ export function cleanAddressText(addr, fallback = 'Gotri - Bhayli Road, Bhayli, 
 
   // If the entire address was just a Plus Code (or is now empty), return fallback
   if (!cleaned || /^[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}$/i.test(cleaned)) {
-    return fallback;
+    return fallback || '';
   }
 
   return cleaned;

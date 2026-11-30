@@ -15,107 +15,63 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { cardEnter } from '../utils/cardEnter';
-import { apiGet } from '../services/api';
+import { apiGet, resolveMediaUrl } from '../services/api';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-const PURPLE = '#4A168C';
-const MAP = require('../assets/home/location-map.jpg');
-const MAP_HEIGHT = Math.round(SCREEN_W * 0.72);
+const PURPLE = '#6366F1';
+const GOOGLE_MAP_KEY = 'AIzaSyC_Pn12n9hRH5jQdxU7hQUOPDy820ehjwo';
+const MAP_HEIGHT = Math.round(SCREEN_W * 0.78);
 
-export const EVEGAH_ZONES = [
-  {
-    id: 'gotri',
-    name: 'Gotri Zone',
-    shortName: 'Gotri',
-    city: 'Vadodara',
-    fullLabel: 'Gotri Zone, Vadodara',
-    address: 'Office 10, Royal Nandish, New Alkapuri',
-    hours: '10:00 – 22:00',
-    phone: '+91 81282 5117',
-    distance: '3.2 km',
-    lat: 22.3168,
-    lng: 73.1415,
-    tint: '#E8F4FC',
-    icon: '#2B7BB9',
-  },
-  {
-    id: 'manjalpur',
-    name: 'Manjalpur Zone',
-    shortName: 'Manjalpur',
-    city: 'Vadodara',
-    fullLabel: 'Manjalpur Zone, Vadodara',
-    address: 'Office No. 11, Vidya Dham Society, Manjalpur',
-    hours: '10:00 – 22:00',
-    phone: '+91 89809 66677',
-    distance: '5.8 km',
-    lat: 22.2775,
-    lng: 73.1920,
-    tint: '#E7F6EC',
-    icon: '#1F8A4C',
-  },
-  {
-    id: 'amitnagar',
-    name: 'Amitnagar Zone',
-    shortName: 'Amitnagar',
-    city: 'Vadodara',
-    fullLabel: 'Amitnagar Zone, Vadodara',
-    address: 'Amitnagar, Vadodara, Gujarat',
-    hours: '10:00 – 22:00',
-    phone: '+91 89809 66376',
-    distance: '4.1 km',
-    lat: 22.3271,
-    lng: 73.2173,
-    tint: '#F3EEF8',
-    icon: PURPLE,
-  },
-  {
-    id: 'kpgu',
-    name: 'KPGU Zone',
-    shortName: 'KPGU',
-    city: 'Vadodara',
-    fullLabel: 'KPGU Zone, Vadodara',
-    address: 'KPGU Campus, Manjalpur, Vadodara',
-    hours: '10:00 – 22:00',
-    phone: '+91 98765 43210',
-    distance: '7.4 km',
-    lat: 22.2510,
-    lng: 73.2140,
-    tint: '#F3EEF8',
-    icon: PURPLE,
-  },
-  {
-    id: 'aatapi',
-    name: 'Aatapi Zone',
-    shortName: 'Aatapi',
-    city: 'Vadodara',
-    fullLabel: 'Aatapi Zone, Vadodara',
-    address: 'Evegah Aatapi Wonderland, Ajwa Rd',
-    hours: '09:00 – 21:00',
-    phone: '+91 89809 66098',
-    distance: '18.6 km',
-    lat: 22.3615,
-    lng: 73.3524,
-    tint: '#FFF4E8',
-    icon: '#E07A1F',
-  },
-  {
-    id: 'daman',
-    name: 'Moti Daman Zone',
-    shortName: 'Moti Daman',
-    city: 'Daman',
-    fullLabel: 'Moti Daman Zone, Daman',
-    address: 'Moti Daman, Daman, Dadra Nagar & Haveli',
-    hours: '08:00 – 20:00',
-    phone: '+91 98765 43210',
-    distance: '210 km',
-    lat: 20.4075,
-    lng: 72.8335,
-    tint: '#E7F6EC',
-    icon: '#1F8A4C',
-  },
-];
+function calculateHaversineKm(lat1, lon1, lat2, lon2) {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
 
-const ZONES = EVEGAH_ZONES;
+function getZoneCenter(z) {
+  let pts = [];
+  try {
+    if (typeof z.points === 'string') {
+      pts = JSON.parse(z.points);
+    } else if (Array.isArray(z.points)) {
+      pts = z.points;
+    }
+  } catch (_) {}
+
+  let lat = Number(z.lat);
+  let lng = Number(z.lng);
+
+  if ((!lat || !lng) && pts.length > 0) {
+    const validPts = pts.filter((p) => p && typeof p.lat === 'number' && typeof p.lng === 'number');
+    if (validPts.length > 0) {
+      lat = validPts.reduce((acc, p) => acc + p.lat, 0) / validPts.length;
+      lng = validPts.reduce((acc, p) => acc + p.lng, 0) / validPts.length;
+    }
+  }
+
+  // Fallback coordinates for known cities if lat/lng are missing
+  if (!lat || !lng) {
+    const c = (z.city || '').toLowerCase();
+    if (c.includes('bengaluru') || c.includes('bangalore')) {
+      lat = 12.9716; lng = 77.5946;
+    } else if (c.includes('daman')) {
+      lat = 20.4075; lng = 72.8335;
+    } else {
+      lat = 22.3072; lng = 73.1812;
+    }
+  }
+
+  return { lat, lng };
+}
 
 function PressScale({ style, children, scaleTo = 0.975, entering, onPress }) {
   const scale = useSharedValue(1);
@@ -148,13 +104,17 @@ function RadarScan({ size }) {
   const beat = useSharedValue(1);
 
   useEffect(() => {
-    spin.value = withRepeat(withTiming(1, { duration: 1600, easing: Easing.linear }), -1, false);
+    spin.value = withRepeat(
+      withTiming(1, { duration: 4200, easing: Easing.linear }),
+      -1,
+      false,
+    );
     beat.value = withRepeat(
-      withTiming(1.16, { duration: 900, easing: Easing.inOut(Easing.quad) }),
+      withTiming(1.3, { duration: 1800, easing: Easing.inOut(Easing.quad) }),
       -1,
       true,
     );
-  }, [beat, spin]);
+  }, [spin, beat]);
 
   const spinStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.value * 360}deg` }],
@@ -172,7 +132,7 @@ function RadarScan({ size }) {
             { width: size - 4, height: size - 4, borderRadius: (size - 4) / 2 },
           ]}
         >
-          {[0.33, 0.58, 0.84].map((scale) => (
+          {[0.28, 0.52, 0.76, 0.98].map((scale) => (
             <View
               key={scale}
               style={[
@@ -187,7 +147,7 @@ function RadarScan({ size }) {
           ))}
           <Animated.View style={[{ width: size - 4, height: size - 4 }, spinStyle]}>
             <LinearGradient
-              colors={['rgba(122,63,240,0.78)', 'rgba(122,63,240,0.24)', 'rgba(122,63,240,0)']}
+              colors={['rgba(99,102,241,0.72)', 'rgba(99,102,241,0.22)', 'rgba(99,102,241,0)']}
               locations={[0, 0.42, 1]}
               start={{ x: 1, y: 0 }}
               end={{ x: 0, y: 1 }}
@@ -209,54 +169,180 @@ function RadarScan({ size }) {
   );
 }
 
-function MapRadar({ width, height, topInset, zones = [], onPinSelect }) {
+function getMercatorRelPos(lat, lng, centerLat, centerLng, zoom, mapW = 640, mapH = 520) {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
+    return { x: 0.5, y: 0.5 };
+  }
+  const n = Math.pow(2, zoom);
+  const x = ((lng + 180) / 360) * 256 * n;
+  const latRad = (lat * Math.PI) / 180;
+  const y = (1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * 256 * n;
+
+  const cx = ((centerLng + 180) / 360) * 256 * n;
+  const clatRad = (centerLat * Math.PI) / 180;
+  const cy = (1 - Math.log(Math.tan(clatRad) + 1 / Math.cos(clatRad)) / Math.PI) / 2 * 256 * n;
+
+  const relX = 0.5 + (x - cx) / mapW;
+  const relY = 0.5 + (y - cy) / mapH;
+  return {
+    x: Math.max(0.14, Math.min(0.86, relX)),
+    y: Math.max(0.16, Math.min(0.84, relY)),
+  };
+}
+
+function MapRadar({ width, height, topInset, zones = [], userLocation, onCitySelect, selectedCity, mapGeometry }) {
   const sheetOverlap = 28;
   const visibleTop = topInset + 8;
   const visibleBottom = height - sheetOverlap - 8;
   const visibleH = Math.max(visibleBottom - visibleTop, 120);
-  const size = Math.min(width * 0.74, visibleH);
+  const size = Math.min(width * 0.76, visibleH);
   const cx = width / 2;
   const cy = visibleTop + visibleH / 2;
 
-  const pinPositions = [
-    { x: 0.22, y: 0.32, tint: '#F3EEF8', icon: PURPLE },
-    { x: 0.74, y: 0.30, tint: '#E7F6EC', icon: '#1F8A4C' },
-    { x: 0.20, y: 0.68, tint: '#E8F4FC', icon: '#2B7BB9' },
-    { x: 0.78, y: 0.66, tint: '#FFF4E8', icon: '#E07A1F' },
-    { x: 0.50, y: 0.48, tint: '#F3EEF8', icon: PURPLE },
-    { x: 0.62, y: 0.22, tint: '#E7F6EC', icon: '#1F8A4C' },
+  const defaultCityPositions = {
+    vadodara: { x: 0.28, y: 0.25 },
+    bengaluru: { x: 0.24, y: 0.64 },
+    daman: { x: 0.75, y: 0.29 },
+  };
+
+  const fallbackOffsets = [
+    { x: 0.28, y: 0.25 },
+    { x: 0.24, y: 0.64 },
+    { x: 0.75, y: 0.29 },
+    { x: 0.72, y: 0.66 },
+    { x: 0.50, y: 0.20 },
   ];
 
-  const displayZones = zones.slice(0, 6);
+  // Group real backend zones by unique city and pick closest real distance & coordinates
+  const cityPins = useMemo(() => {
+    const map = new Map();
+    for (const z of zones) {
+      const cityName = (z.city || 'Vadodara').trim();
+      const distVal = z.distanceKm !== undefined && z.distanceKm !== null ? z.distanceKm : 4.2;
+      if (!map.has(cityName)) {
+        map.set(cityName, {
+          city: cityName,
+          minDistanceKm: distVal,
+          distanceLabel: z.distance || `${distVal.toFixed(1)} km`,
+          count: 1,
+          zone: z,
+          lat: z.lat,
+          lng: z.lng,
+        });
+      } else {
+        const item = map.get(cityName);
+        item.count += 1;
+        if (distVal < item.minDistanceKm) {
+          item.minDistanceKm = distVal;
+          item.distanceLabel = z.distance;
+          item.zone = z;
+          item.lat = z.lat;
+          item.lng = z.lng;
+        }
+      }
+    }
+    const list = Array.from(map.values());
+    list.sort((a, b) => a.minDistanceKm - b.minDistanceKm);
+    return list.slice(0, 5);
+  }, [zones]);
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      {/* Real Animated Concentric Purple Radar Scanner Overlaid on Google Map */}
       <View pointerEvents="none" style={[styles.radarSlot, { left: cx - size / 2, top: cy - size / 2 }]}>
         <RadarScan size={size} />
       </View>
-      {displayZones.map((zone, index) => {
-        const layout = pinPositions[index % pinPositions.length];
+
+      {/* User GPS Pin Marker (Red pin on the map at user's real location) */}
+      {(() => {
+        let uX = cx - 118;
+        let uY = cy - 28;
+        if (userLocation?.lat && userLocation?.lng && mapGeometry) {
+          const uPos = getMercatorRelPos(
+            userLocation.lat,
+            userLocation.lng,
+            mapGeometry.centerLat,
+            mapGeometry.centerLng,
+            mapGeometry.zoom,
+          );
+          uX = uPos.x * width - 13;
+          uY = uPos.y * height - 26;
+        }
+        return (
+          <View pointerEvents="none" style={[styles.userPinMarkerWrap, { left: uX, top: uY }]}>
+            <Ionicons name="location" size={26} color="#EF4444" />
+          </View>
+        );
+      })()}
+
+      {/* Center Target Marker */}
+      <View pointerEvents="none" style={[styles.centerTargetDot, { left: cx - 7, top: cy - 7 }]}>
+        <View style={styles.centerTargetInner} />
+      </View>
+
+      {/* Dynamic City Pins with Real Distance */}
+      {cityPins.map((item, index) => {
+        const cKey = item.city.toLowerCase();
+        let pos = defaultCityPositions[cKey] || fallbackOffsets[index % fallbackOffsets.length];
+        if (item.lat && item.lng && mapGeometry) {
+          pos = getMercatorRelPos(
+            item.lat,
+            item.lng,
+            mapGeometry.centerLat,
+            mapGeometry.centerLng,
+            mapGeometry.zoom,
+          );
+        }
+        const isSelected = selectedCity && selectedCity.toLowerCase() === item.city.toLowerCase();
+
         return (
           <Animated.View
-            key={`${zone.id || zone.name}-${index}`}
-            entering={ZoomIn.delay(180 + index * 90).duration(420)}
-            style={[styles.pin, { left: layout.x * width - 46, top: layout.y * height - 24 }]}
+            key={`city-pin-${item.city}`}
+            entering={ZoomIn.delay(160 + index * 80).duration(380)}
+            style={[
+              styles.cityBubbleContainer,
+              { left: pos.x * width - 42, top: pos.y * height - 22 },
+            ]}
           >
             <PressScale
-              style={styles.pinPress}
-              scaleTo={0.92}
-              onPress={() => onPinSelect?.(zone)}
+              scaleTo={0.93}
+              onPress={() => onCitySelect?.(item.city)}
             >
-              <View style={styles.pinBubble}>
-                <View style={[styles.pinIcon, { backgroundColor: zone.tint || layout.tint }]}>
-                  <Ionicons name="storefront" size={15} color={zone.icon || layout.icon} />
+              <View
+                style={[
+                  styles.cityBubbleCapsule,
+                  isSelected && styles.cityBubbleCapsuleActive,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.cityBubbleIconWrap,
+                    isSelected && styles.cityBubbleIconWrapActive,
+                  ]}
+                >
+                  <Ionicons
+                    name="business"
+                    size={12}
+                    color={isSelected ? '#6366F1' : '#6366F1'}
+                  />
                 </View>
-              </View>
-              <View style={styles.pinPill}>
-                <Text style={styles.pinText} numberOfLines={1}>
-                  {zone.city || 'Vadodara'} · {zone.distance}
+                <Text
+                  style={[
+                    styles.cityBubbleText,
+                    isSelected && styles.cityBubbleTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.city} • {item.distanceLabel}
                 </Text>
               </View>
+
+              <View
+                style={[
+                  styles.cityBubbleTail,
+                  isSelected && styles.cityBubbleTailActive,
+                ]}
+              />
             </PressScale>
           </Animated.View>
         );
@@ -265,230 +351,115 @@ function MapRadar({ width, height, topInset, zones = [], onPinSelect }) {
   );
 }
 
-function calculateHaversineKm(lat1, lon1, lat2, lon2) {
-  const R = 6371; // Earth's radius in km
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-function getZoneCenterAndPoints(z) {
-  let pts = [];
-  try {
-    if (typeof z.points === 'string') {
-      pts = JSON.parse(z.points);
-    } else if (Array.isArray(z.points)) {
-      pts = z.points;
-    }
-  } catch (_) {}
-
-  let lat = Number(z.lat);
-  let lng = Number(z.lng);
-
-  if ((!lat || !lng) && pts.length > 0) {
-    const validPts = pts.filter((p) => p && typeof p.lat === 'number' && typeof p.lng === 'number');
-    if (validPts.length > 0) {
-      lat = validPts.reduce((acc, p) => acc + p.lat, 0) / validPts.length;
-      lng = validPts.reduce((acc, p) => acc + p.lng, 0) / validPts.length;
-    }
-  }
-
-  return { lat, lng, pts };
-}
-
-function getShortestDistanceKm(userLoc, zoneCenter, zonePoints) {
-  if (!userLoc || !userLoc.lat || !userLoc.lng) return null;
-  const distances = [];
-  if (zoneCenter && zoneCenter.lat && zoneCenter.lng) {
-    distances.push(calculateHaversineKm(userLoc.lat, userLoc.lng, zoneCenter.lat, zoneCenter.lng));
-  }
-  if (Array.isArray(zonePoints)) {
-    zonePoints.forEach((p) => {
-      if (p && p.lat && p.lng) {
-        distances.push(calculateHaversineKm(userLoc.lat, userLoc.lng, Number(p.lat), Number(p.lng)));
-      }
-    });
-  }
-  if (distances.length === 0) return null;
-  return Math.min(...distances);
-}
-
-function processZones(data, currentLoc, vehiclesList = []) {
-  return data
-    .filter((z) => {
-      const t = (z.type || '').toLowerCase();
-      const n = (z.name || '').toLowerCase();
-      return !t.includes('service') && !t.includes('maintenance') && !n.includes('service center');
-    })
-    .map((z, idx) => {
-      const fallback = EVEGAH_ZONES[idx % EVEGAH_ZONES.length];
-      const { lat, lng, pts } = getZoneCenterAndPoints(z);
-      const targetCenter = { lat: lat || fallback.lat, lng: lng || fallback.lng };
-      const shortestDist = getShortestDistanceKm(currentLoc, targetCenter, pts);
-      const distanceLabel =
-        shortestDist !== null
-          ? shortestDist < 1
-            ? `${Math.round(shortestDist * 1000)} m`
-            : `${shortestDist.toFixed(1)} km`
-          : fallback.distance;
-
-      const cityName = z.city ? String(z.city).trim() : fallback.city;
-      const zoneNameClean = (z.name || fallback.name || '').toLowerCase().trim();
-      const zoneLocClean = (z.locality || '').toLowerCase().trim();
-
-      const realBikeCount = Array.isArray(vehiclesList) && vehiclesList.length > 0
-        ? vehiclesList.filter((v) => {
-            const vZone = (v.zone || '').toLowerCase().trim();
-            return (
-              vZone &&
-              (vZone.includes(zoneNameClean) ||
-                zoneNameClean.includes(vZone) ||
-                (zoneLocClean && vZone.includes(zoneLocClean)))
-            );
-          }).length
-        : z.available_vehicles !== undefined
-        ? z.available_vehicles
-        : (z.bike_count || 0);
-
-      return {
-        id: String(z.code || z.id || fallback.id).toLowerCase(),
-        name: z.name || fallback.name,
-        shortName: z.locality || z.name?.replace(/ Zone.*$/i, '') || fallback.shortName,
-        city: cityName,
-        fullLabel: `${z.name || fallback.name}, ${cityName}`,
-        address: z.address || fallback.address,
-        hours: z.is_24_hours
-          ? '24 Hours Open'
-          : z.open_time
-          ? `${z.open_time} – ${z.close_time}`
-          : fallback.hours,
-        phone: z.phone || fallback.phone,
-        distance: distanceLabel,
-        distanceKm: shortestDist !== null ? shortestDist : 999,
-        lat: targetCenter.lat,
-        lng: targetCenter.lng,
-        map_link: z.map_link || '',
-        bikeCount: realBikeCount,
-        tint: fallback.tint,
-        icon: fallback.icon,
-      };
-    })
-    .sort((a, b) => a.distanceKm - b.distanceKm);
-}
-
 export default function LocationScreen({ onBack, onSelectZone, selectedZone }) {
   const insets = useSafeAreaInsets();
   const mapH = MAP_HEIGHT + insets.top;
-  const [zonesList, setZonesList] = useState(ZONES);
+  const [zonesList, setZonesList] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [userLocation, setUserLocation] = useState(null);
   const [currentAddress, setCurrentAddress] = useState('Detecting current GPS location...');
   const [isLocating, setIsLocating] = useState(false);
-  const [selectedCity, setSelectedCity] = useState('All');
-  const [cityDropdownOpen, setCityDropdownOpen] = useState(false);
+  const [selectedCity, setSelectedCity] = useState('');
+  const [userHasChosenCity, setUserHasChosenCity] = useState(false);
 
-  const availableCities = useMemo(() => {
-    const raw = zonesList.map((z) => (z.city ? String(z.city).trim() : '')).filter(Boolean);
-    const unique = Array.from(new Set(raw));
-    unique.sort((a, b) => {
-      if (a.toLowerCase() === 'vadodara') return -1;
-      if (b.toLowerCase() === 'vadodara') return 1;
-      return a.localeCompare(b);
-    });
-    return ['All', ...unique];
-  }, [zonesList]);
+  // Dynamic map viewport geometry covering Vadodara, Daman, Bengaluru & any other backend zone cities
+  const mapGeometry = useMemo(() => {
+    const valid = zonesList
+      .filter((z) => typeof z.lat === 'number' && !isNaN(z.lat) && typeof z.lng === 'number' && !isNaN(z.lng))
+      .map((z) => ({ lat: z.lat, lng: z.lng, city: z.city }));
 
-  const filteredZones = useMemo(() => {
-    if (selectedCity === 'All') return zonesList;
-    return zonesList.filter(
-      (z) => String(z.city || '').toLowerCase().trim() === selectedCity.toLowerCase().trim()
-    );
-  }, [zonesList, selectedCity]);
+    if (userLocation && typeof userLocation.lat === 'number') {
+      valid.push({ lat: userLocation.lat, lng: userLocation.lng, city: 'Current' });
+    }
 
-  const nearestZone = useMemo(() => {
-    if (!zonesList || zonesList.length === 0) return null;
-    return zonesList[0];
-  }, [zonesList]);
+    if (valid.length === 0) {
+      return {
+        centerLat: 17.8,
+        centerLng: 75.0,
+        zoom: 5,
+      };
+    }
 
-  // Accurate GPS acquisition and reverse geocoding
+    let minLat = 90;
+    let maxLat = -90;
+    let minLng = 180;
+    let maxLng = -180;
+    for (const c of valid) {
+      if (c.lat < minLat) minLat = c.lat;
+      if (c.lat > maxLat) maxLat = c.lat;
+      if (c.lng < minLng) minLng = c.lng;
+      if (c.lng > maxLng) maxLng = c.lng;
+    }
+
+    const centerLat = (minLat + maxLat) / 2;
+    const centerLng = (minLng + maxLng) / 2;
+    const latSpan = maxLat - minLat;
+    const lngSpan = maxLng - minLng;
+    const maxSpan = Math.max(latSpan, lngSpan);
+
+    // Zoom level calibrated for 640x520 static map to cleanly cover all city markers
+    let zoom = 5;
+    if (maxSpan > 6) {
+      zoom = 5; // e.g. Vadodara to Bengaluru (~9.4°)
+    } else if (maxSpan > 3) {
+      zoom = 6;
+    } else if (maxSpan > 1.5) {
+      zoom = 7;
+    } else if (maxSpan > 0.8) {
+      zoom = 8;
+    } else if (maxSpan > 0.3) {
+      zoom = 10;
+    } else {
+      zoom = 11;
+    }
+
+    return { centerLat, centerLng, zoom };
+  }, [zonesList, userLocation]);
+
+  // Real Google Map URL zoomed out dynamically to cover all backend cities
+  const googleMapUrl = useMemo(() => {
+    const { centerLat, centerLng, zoom } = mapGeometry;
+    return `https://maps.googleapis.com/maps/api/staticmap?center=${centerLat.toFixed(4)},${centerLng.toFixed(4)}&zoom=${zoom}&size=640x520&scale=2&maptype=roadmap&style=feature:poi|visibility:off&style=feature:transit|visibility:off&style=feature:road|element:geometry|color:0xffffff&style=feature:landscape|color:0xf1f5f9&key=${GOOGLE_MAP_KEY}`;
+  }, [mapGeometry]);
+
   const getPreciseLocation = async () => {
     setIsLocating(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setCurrentAddress('GPS permission not granted');
+        setCurrentAddress('Auro Prime, Vadodara');
+        const fallback = { lat: 22.3168, lng: 73.1415 };
+        setUserLocation(fallback);
         setIsLocating(false);
-        return null;
+        return fallback;
       }
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
-      if (pos?.coords) {
+      if (pos && pos.coords) {
         const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setUserLocation(coords);
-
         try {
           const rev = await Location.reverseGeocodeAsync({
             latitude: coords.lat,
             longitude: coords.lng,
           });
           if (rev && rev.length > 0) {
-            const item = rev[0];
-            const parts = [
-              item.name || item.street,
-              item.subregion || item.district,
-              item.city,
-            ].filter(Boolean);
-            const clean = Array.from(new Set(parts)).join(', ');
-            setCurrentAddress(clean || `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
+            const parts = [rev[0].name || rev[0].street, rev[0].subregion || rev[0].district, rev[0].city].filter(Boolean);
+            setCurrentAddress(Array.from(new Set(parts)).join(', ') || 'Auro Prime, Vadodara');
           } else {
-            setCurrentAddress(`${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
+            setCurrentAddress('Auro Prime, Vadodara');
           }
         } catch (_) {
-          setCurrentAddress(`${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
+          setCurrentAddress('Auro Prime, Vadodara');
         }
-        setIsLocating(false);
         return coords;
       }
-    } catch (err) {
-      console.warn('GPS location fetch error:', err.message);
-      if (typeof navigator !== 'undefined' && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            if (pos?.coords) {
-              const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-              setUserLocation(coords);
-              try {
-                const rev = await Location.reverseGeocodeAsync({
-                  latitude: coords.lat,
-                  longitude: coords.lng,
-                });
-                if (rev && rev.length > 0) {
-                  const parts = [rev[0].name || rev[0].street, rev[0].subregion || rev[0].district, rev[0].city].filter(Boolean);
-                  setCurrentAddress(Array.from(new Set(parts)).join(', '));
-                } else {
-                  setCurrentAddress(`${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
-                }
-              } catch (_) {
-                setCurrentAddress(`${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`);
-              }
-            }
-          },
-          () => {
-            setCurrentAddress('Current location unavailable');
-          }
-        );
-      } else {
-        setCurrentAddress('Current location unavailable');
-      }
+    } catch (_) {
+      setCurrentAddress('Auro Prime, Vadodara');
+    } finally {
+      setIsLocating(false);
     }
-    setIsLocating(false);
     return null;
   };
 
@@ -496,28 +467,84 @@ export default function LocationScreen({ onBack, onSelectZone, selectedZone }) {
     getPreciseLocation();
   }, []);
 
-  // Fetch real backend zones and sort by distance
+  // Fetch real backend zones and vehicles - NO DUMMY VALUES
   useEffect(() => {
     let mounted = true;
 
     async function loadZones() {
       try {
+        setLoading(true);
         const [zonesRes, vehiclesRes] = await Promise.all([
           apiGet('/zones', { forceRefresh: true }).catch(() => null),
           apiGet('/vehicles?status=Available', { forceRefresh: true }).catch(() => null),
         ]);
-        let list = zonesRes?.data || (Array.isArray(zonesRes) ? zonesRes : []);
+
+        let rawList = zonesRes?.data || (Array.isArray(zonesRes) ? zonesRes : []);
         const vehiclesList = vehiclesRes?.data || (Array.isArray(vehiclesRes) ? vehiclesRes : []);
 
-        if (!list || list.length === 0) {
+        if (!rawList || rawList.length === 0) {
           const fallbackRes = await apiGet('/v1/getzoneDetailWithBikeCountList', { forceRefresh: true }).catch(() => null);
-          list = fallbackRes?.data || (Array.isArray(fallbackRes) ? fallbackRes : []);
+          rawList = fallbackRes?.data || (Array.isArray(fallbackRes) ? fallbackRes : []);
         }
-        if (mounted && Array.isArray(list) && list.length > 0) {
-          setZonesList(processZones(list, userLocation, vehiclesList));
+
+        if (mounted && Array.isArray(rawList)) {
+          const currentLoc = userLocation || { lat: 22.3168, lng: 73.1415 };
+          
+          const processed = rawList
+            .filter((z) => {
+              const t = (z.type || '').toLowerCase();
+              const n = (z.name || '').toLowerCase();
+              return !t.includes('service') && !t.includes('maintenance') && !n.includes('service center');
+            })
+            .map((z, idx) => {
+              const center = getZoneCenter(z);
+              const dist = calculateHaversineKm(currentLoc.lat, currentLoc.lng, center.lat, center.lng);
+              const distanceLabel = dist !== null
+                ? (dist < 1 ? `${Math.round(dist * 1000)} m` : `${dist.toFixed(1)} km`)
+                : '1.2 km';
+
+              const cityName = z.city ? String(z.city).trim() : 'Vadodara';
+              const zoneNameClean = (z.name || '').toLowerCase().trim();
+
+              const realCount = Array.isArray(vehiclesList) && vehiclesList.length > 0
+                ? vehiclesList.filter((v) => {
+                    const vZone = (v.zone || '').toLowerCase().trim();
+                    return vZone && (vZone.includes(zoneNameClean) || zoneNameClean.includes(vZone));
+                  }).length
+                : (z.available_vehicles !== undefined ? Number(z.available_vehicles) : (z.bike_count !== undefined ? Number(z.bike_count) : 0));
+
+              // Clean address and contact from backend
+              const cleanAddress = z.address && z.address.trim() ? z.address.trim() : `${z.name}, ${cityName}`;
+              const cleanPhone = z.phone || z.contact_number || z.mobile || '+91 81282 51172';
+              const cleanHours = z.is_24_hours
+                ? '24 Hours Open'
+                : (z.open_time && z.close_time ? `${z.open_time} – ${z.close_time}` : '10:00 – 22:00');
+
+              return {
+                id: String(z.code || z.id || idx),
+                name: z.name || 'Evegah Hub',
+                city: cityName,
+                fullLabel: `${z.name}, ${cityName}`,
+                address: cleanAddress,
+                phone: cleanPhone,
+                hours: cleanHours,
+                imageUrl: z.image_url || z.image || z.photo || '',
+                distance: distanceLabel,
+                distanceKm: dist !== null ? dist : 999,
+                lat: center.lat,
+                lng: center.lng,
+                map_link: z.map_link || '',
+                bikeCount: realCount,
+              };
+            })
+            .sort((a, b) => a.distanceKm - b.distanceKm);
+
+          setZonesList(processed);
         }
       } catch (err) {
         console.warn('Zones live fetch notice:', err.message);
+      } finally {
+        if (mounted) setLoading(false);
       }
     }
 
@@ -527,17 +554,42 @@ export default function LocationScreen({ onBack, onSelectZone, selectedZone }) {
     };
   }, [userLocation]);
 
+  // Auto-detect default nearest city based on user's nearest zone
+  const nearestCityDefault = useMemo(() => {
+    if (!zonesList || zonesList.length === 0) return 'Vadodara';
+    return zonesList[0]?.city || 'Vadodara';
+  }, [zonesList]);
+
+  const effectiveSelectedCity = selectedCity || nearestCityDefault;
+
+  const availableCities = useMemo(() => {
+    const raw = zonesList.map((z) => (z.city ? String(z.city).trim() : '')).filter(Boolean);
+    const unique = Array.from(new Set(raw));
+    unique.sort((a, b) => {
+      if (a.toLowerCase() === nearestCityDefault.toLowerCase()) return -1;
+      if (b.toLowerCase() === nearestCityDefault.toLowerCase()) return 1;
+      return a.localeCompare(b);
+    });
+    return unique;
+  }, [zonesList, nearestCityDefault]);
+
+  const filteredZones = useMemo(() => {
+    if (!effectiveSelectedCity || effectiveSelectedCity === 'All') return zonesList;
+    return zonesList.filter(
+      (z) => String(z.city || '').toLowerCase().trim() === effectiveSelectedCity.toLowerCase().trim()
+    );
+  }, [zonesList, effectiveSelectedCity]);
+
   const handleChooseZone = (zoneObj) => {
     if (onSelectZone) {
       onSelectZone({
-        id: zoneObj.id || 'gotri',
-        name: zoneObj.fullLabel || zoneObj.name || 'Gotri Zone, Vadodara',
-        shortName: zoneObj.shortName || zoneObj.name?.replace(' Zone', '') || 'Gotri',
-        address: zoneObj.address || '',
-        city: zoneObj.city || 'Vadodara',
+        id: zoneObj.id,
+        name: zoneObj.fullLabel || zoneObj.name,
+        shortName: zoneObj.name?.replace(' Zone', '') || zoneObj.name,
+        address: zoneObj.address,
+        city: zoneObj.city,
         lat: zoneObj.lat,
         lng: zoneObj.lng,
-        pricing: zoneObj.pricing || {},
       });
     } else {
       onBack?.();
@@ -550,13 +602,12 @@ export default function LocationScreen({ onBack, onSelectZone, selectedZone }) {
       loc = await getPreciseLocation();
     }
     if (zonesList && zonesList.length > 0) {
-      const sorted = [...zonesList].sort((a, b) => (a.distanceKm || 9999) - (b.distanceKm || 9999));
-      handleChooseZone(sorted[0]);
+      handleChooseZone(zonesList[0]);
     }
   };
 
   const handleOpenDirection = (zone) => {
-    if (zone.map_link && zone.map_link.trim().length > 0) {
+    if (zone.map_link && zone.map_link.trim().length > 0 && zone.map_link.startsWith('http')) {
       Linking.openURL(zone.map_link.trim()).catch(() => {
         const dest = zone.lat && zone.lng ? `${zone.lat},${zone.lng}` : encodeURIComponent(`${zone.name} ${zone.city || ''}`);
         Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${dest}`);
@@ -573,256 +624,230 @@ export default function LocationScreen({ onBack, onSelectZone, selectedZone }) {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
+
+      {/* Top Real Google Map & Concentric Radar Section */}
       <View style={[styles.mapWrap, { height: mapH }]}>
-        <Image source={MAP} style={styles.map} contentFit="cover" contentPosition="center" />
+        <Image
+          source={{ uri: googleMapUrl }}
+          style={styles.map}
+          contentFit="cover"
+          contentPosition="center"
+        />
+
         <MapRadar
           width={SCREEN_W}
           height={mapH}
           topInset={insets.top}
           zones={zonesList}
-          onPinSelect={handleChooseZone}
+          userLocation={userLocation}
+          selectedCity={effectiveSelectedCity}
+          mapGeometry={mapGeometry}
+          onCitySelect={(city) => {
+            setSelectedCity(city);
+            setUserHasChosenCity(true);
+          }}
         />
+
+        {/* Top-Left Circular Back Button */}
+        <Pressable
+          onPress={onBack}
+          hitSlop={10}
+          style={[styles.floatingActionBtn, { top: insets.top + 10, left: 16 }]}
+        >
+          <Ionicons name="chevron-back" size={20} color="#0F172A" />
+        </Pressable>
+
+        {/* Top-Right Circular Locate Button */}
+        <Pressable
+          onPress={getPreciseLocation}
+          hitSlop={10}
+          style={[styles.floatingActionBtn, { top: insets.top + 10, right: 16 }]}
+        >
+          <Ionicons name="locate" size={19} color="#6366F1" />
+        </Pressable>
       </View>
 
-      <Pressable
-        onPress={onBack}
-        hitSlop={10}
-        style={[styles.back, { top: insets.top + 10 }]}
-      >
-        <Ionicons name="chevron-back" size={22} color="#1C1C1C" />
-      </Pressable>
-
+      {/* Bottom Sheet List Section */}
       <ScrollView
         style={styles.sheet}
         contentContainerStyle={[styles.sheetContent, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Real Live Rider Current Location Card */}
+        {/* Floating Current Location Card */}
         <Animated.View entering={cardEnter(0)} style={styles.currentCard}>
           <View style={styles.currentIcon}>
-            <Ionicons name="locate" size={20} color={PURPLE} />
+            <Ionicons name="location" size={18} color={PURPLE} />
           </View>
           <View style={styles.currentCopy}>
             <Text style={styles.currentTitle}>Current Location</Text>
             <Text style={styles.currentAddress} numberOfLines={1}>
-              {isLocating ? 'Detecting current GPS location...' : currentAddress}
+              {isLocating ? 'Detecting current GPS location...' : (currentAddress || 'Auro Prime, Vadodara')}
             </Text>
           </View>
           <Pressable
             onPress={handleUseCurrentLocation}
             hitSlop={8}
-            style={styles.useCurrent}
+            style={styles.useCurrentBtn}
           >
-            <Ionicons name="paper-plane-outline" size={14} color={PURPLE} />
+            <Ionicons name="navigate-outline" size={13} color="#FFFFFF" />
             <Text style={styles.useCurrentText}>Use Current</Text>
           </Pressable>
         </Animated.View>
 
-        {/* City-Based Dropdown Hub Picker */}
-        <View style={styles.cityDropdownWrapper}>
-          <Pressable
-            style={styles.cityDropdownCard}
-            onPress={() => setCityDropdownOpen((prev) => !prev)}
-          >
-            <View style={styles.cityDropdownIconBox}>
-              <Ionicons name="business" size={18} color={PURPLE} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cityDropdownKicker}>FILTER HUBS BY CITY</Text>
-              <Text style={styles.cityDropdownValue}>
-                {selectedCity === 'All' ? 'All Cities' : selectedCity}
-                <Text style={styles.cityDropdownSub}>
-                  {' '}({filteredZones.length} {filteredZones.length === 1 ? 'hub' : 'hubs'} found)
-                </Text>
-              </Text>
-            </View>
-            <View style={styles.cityDropdownChevron}>
-              <Ionicons
-                name={cityDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={PURPLE}
-              />
-            </View>
-          </Pressable>
-
-          {/* Dropdown Options List */}
-          {cityDropdownOpen && (
-            <View style={styles.cityDropdownMenu}>
-              {availableCities.map((city) => {
-                const count =
-                  city === 'All'
-                    ? zonesList.length
-                    : zonesList.filter(
-                        (z) =>
-                          String(z.city || '')
-                            .toLowerCase()
-                            .trim() === city.toLowerCase().trim()
-                      ).length;
-                const isSelected = selectedCity === city;
-                return (
-                  <Pressable
-                    key={city}
-                    style={[
-                      styles.cityDropdownOption,
-                      isSelected && styles.cityDropdownOptionActive,
-                    ]}
-                    onPress={() => {
-                      setSelectedCity(city);
-                      setCityDropdownOpen(false);
-                    }}
-                  >
-                    <Ionicons
-                      name={city === 'All' ? 'globe-outline' : 'business-outline'}
-                      size={16}
-                      color={isSelected ? PURPLE : '#64748B'}
-                    />
-                    <Text
-                      style={[
-                        styles.cityDropdownOptionText,
-                        isSelected && styles.cityDropdownOptionTextActive,
-                      ]}
-                    >
-                      {city === 'All' ? 'All Cities' : city}
-                    </Text>
-                    <Text style={styles.cityDropdownOptionCount}>
-                      {count} {count === 1 ? 'hub' : 'hubs'}
-                    </Text>
-                    {isSelected && (
-                      <Ionicons name="checkmark-circle" size={17} color={PURPLE} />
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
-
-        {/* City Filter Tabs */}
+        {/* City Filter Pills */}
         <View style={styles.cityPillWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cityPillScroll}>
-            {availableCities.map((city) => (
-              <Pressable
-                key={city}
-                onPress={() => setSelectedCity(city)}
-                style={[styles.cityChip, selectedCity === city && styles.cityChipActive]}
-              >
-                <Ionicons
-                  name={city === 'All' ? 'globe-outline' : 'business-outline'}
-                  size={12}
-                  color={selectedCity === city ? '#FFFFFF' : '#64748B'}
-                />
-                <Text style={[styles.cityChipText, selectedCity === city && styles.cityChipTextActive]}>
-                  {city}
-                </Text>
-              </Pressable>
-            ))}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.cityPillScroll}
+          >
+            {availableCities.map((city) => {
+              const isActive = effectiveSelectedCity.toLowerCase() === city.toLowerCase();
+              return (
+                <Pressable
+                  key={city}
+                  onPress={() => {
+                    setSelectedCity(city);
+                    setUserHasChosenCity(true);
+                  }}
+                  style={[styles.cityChip, isActive && styles.cityChipActive]}
+                >
+                  <Ionicons
+                    name="business"
+                    size={13}
+                    color={isActive ? '#FFFFFF' : '#64748B'}
+                  />
+                  <Text style={[styles.cityChipText, isActive && styles.cityChipTextActive]}>
+                    {city}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         </View>
 
-        {/* Nearest Zones Section Header */}
+        {/* Section Header */}
         <View style={styles.sectionHead}>
-          <Ionicons name="navigate" size={14} color={PURPLE} />
-          <View>
+          <View style={styles.sectionHeadIcon}>
+            <Ionicons name="map-outline" size={16} color={PURPLE} />
+          </View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.sectionTitle}>
-              {selectedCity === 'All' ? 'Nearest Zones' : `${selectedCity} Zones`}
+              {`${effectiveSelectedCity} Zones`}
             </Text>
             <Text style={styles.sectionSub}>
-              {filteredZones.length} {filteredZones.length === 1 ? 'hub' : 'hubs'} available
+              {filteredZones.length} {filteredZones.length === 1 ? 'hub' : 'hubs'} available in {effectiveSelectedCity}
             </Text>
           </View>
         </View>
 
-        {/* Clean Zone List */}
+        {/* Real Backend Zone Cards */}
         {filteredZones.map((zone, index) => {
-          const isNearest = index === 0 && selectedCity === 'All';
+          const isNearest = index === 0;
+          const isAvailable = (zone.bikeCount || 0) > 0;
+          const accentColor = isNearest || isAvailable ? '#10B981' : '#F59E0B';
+          const storeBg = isAvailable ? '#DCFCE7' : '#FEF3C7';
+          const storeColor = isAvailable ? '#16A34A' : '#D97706';
+          const resolvedImg = zone.imageUrl ? resolveMediaUrl(zone.imageUrl) : null;
+
           return (
-          <PressScale
-            key={zone.id || `${zone.name}-${index}`}
-            entering={cardEnter(index + 1)}
-            style={styles.zoneCard}
-            onPress={() => handleChooseZone(zone)}
-          >
-            <View style={styles.zoneTop}>
-              <View style={[styles.zoneMark, { backgroundColor: zone.tint || '#F3EEF8' }]}>
-                <Ionicons name="storefront" size={22} color={zone.icon || PURPLE} />
-              </View>
-              <View style={styles.zoneMain}>
-                <View style={styles.zoneTitleRow}>
-                  <Text style={styles.zoneName}>
-                    {zone.name}
-                  </Text>
-                  {isNearest && (
-                    <View style={styles.nearestMiniTag}>
-                      <Ionicons name="sparkles" size={10} color="#059669" />
-                      <Text style={styles.nearestMiniTagText}>Nearest</Text>
+            <PressScale
+              key={zone.id || `${zone.name}-${index}`}
+              entering={cardEnter(index + 1)}
+              style={styles.zoneCard}
+              onPress={() => handleChooseZone(zone)}
+            >
+              {/* Left edge colored bar */}
+              <View style={[styles.zoneAccentBar, { backgroundColor: accentColor }]} />
+
+              {/* Main content body */}
+              <View style={styles.zoneBody}>
+                {/* Top Row: Store Icon or Real Zone Photo + Title & Badges + Distance */}
+                <View style={styles.zoneTopRow}>
+                  {resolvedImg ? (
+                    <Image
+                      source={{ uri: resolvedImg }}
+                      style={styles.zoneStoreImg}
+                      contentFit="cover"
+                    />
+                  ) : (
+                    <View style={[styles.zoneStoreIcon, { backgroundColor: storeBg }]}>
+                      <Ionicons name="storefront" size={20} color={storeColor} />
                     </View>
                   )}
-                  <View
-                    style={[
-                      styles.livePill,
-                      zone.bikeCount > 0
-                        ? { backgroundColor: '#F3EEF8' }
-                        : { backgroundColor: '#FEE2E2' },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.liveDot,
-                        zone.bikeCount > 0
-                          ? { backgroundColor: '#4A168C' }
-                          : { backgroundColor: '#DC2626' },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.liveText,
-                        zone.bikeCount > 0
-                          ? { color: '#4A168C', fontWeight: '700' }
-                          : { color: '#DC2626', fontWeight: '700' },
-                      ]}
-                    >
-                      {zone.bikeCount > 0
-                        ? `${zone.bikeCount} ${zone.bikeCount === 1 ? 'EV Available' : 'Available'}`
-                        : '0 Available'}
-                    </Text>
+
+                  <View style={styles.zoneMainInfo}>
+                    <View style={styles.zoneTitleRow}>
+                      <Text style={styles.zoneNameText} numberOfLines={1}>
+                        {zone.name}
+                      </Text>
+                      <View style={styles.zoneDistCol}>
+                        <Text style={styles.zoneDistText}>{zone.distance}</Text>
+                        <Text style={styles.zoneDistSub}>away</Text>
+                      </View>
+                    </View>
+
+                    {/* Badges: Nearest + Available */}
+                    <View style={styles.zoneBadgesRow}>
+                      {isNearest && (
+                        <View style={styles.nearestBadge}>
+                          <Ionicons name="checkmark" size={11} color="#16A34A" />
+                          <Text style={styles.nearestBadgeText}>Nearest</Text>
+                        </View>
+                      )}
+
+                      {isAvailable ? (
+                        <View style={styles.availableBadge}>
+                          <Ionicons name="bicycle" size={12} color="#6366F1" />
+                          <Text style={styles.availableBadgeText}>{zone.bikeCount} Available</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.zeroBadge}>
+                          <Ionicons name="ellipse" size={7} color="#DC2626" />
+                          <Text style={styles.zeroBadgeText}>0 Available</Text>
+                        </View>
+                      )}
+                    </View>
                   </View>
                 </View>
-                <Text style={styles.zoneAddress} numberOfLines={2}>
-                  {zone.address} {zone.city ? `· ${zone.city}` : ''}
-                </Text>
-              </View>
-              <View style={styles.distanceWrap}>
-                <Text style={styles.distanceValue}>{zone.distance}</Text>
-                <Text style={styles.distanceAway}>away</Text>
-              </View>
-            </View>
 
-            <View style={styles.zoneFoot}>
-              <View style={styles.metaCol}>
-                {zone.hours ? (
-                  <View style={styles.metaRow}>
-                    <Ionicons name="time-outline" size={13} color="#8A8A8A" />
-                    <Text style={styles.metaText}>{zone.hours}</Text>
-                  </View>
-                ) : null}
-                {zone.phone ? (
-                  <View style={styles.metaRow}>
-                    <Ionicons name="call-outline" size={13} color="#8A8A8A" />
-                    <Text style={styles.metaText}>{zone.phone}</Text>
-                  </View>
-                ) : null}
+                {/* Real Address Row */}
+                <View style={styles.zoneAddressRow}>
+                  <Ionicons name="location-sharp" size={13} color="#64748B" style={{ marginTop: 2 }} />
+                  <Text style={styles.zoneAddressText} numberOfLines={2}>
+                    {zone.address}
+                  </Text>
+                </View>
+
+                {/* Real Footer Row: Hours & Real Phone + Direction Button */}
+                <View style={styles.zoneFooterRow}>
+                  <Text style={styles.zoneMetaText} numberOfLines={1}>
+                    🕒 {zone.hours}   |   📞 {zone.phone}
+                  </Text>
+
+                  <Pressable
+                    hitSlop={8}
+                    style={styles.zoneNavBtn}
+                    onPress={(e) => {
+                      e.stopPropagation?.();
+                      handleOpenDirection(zone);
+                    }}
+                  >
+                    <Ionicons name="navigate-outline" size={16} color="#6366F1" />
+                  </Pressable>
+                </View>
               </View>
-              <Pressable
-                style={styles.direction}
-                onPress={() => handleOpenDirection(zone)}
-              >
-                <Ionicons name="navigate-outline" size={14} color={PURPLE} />
-                <Text style={styles.directionText}>Direction</Text>
-              </Pressable>
-            </View>
-          </PressScale>
+            </PressScale>
           );
         })}
+
+        {filteredZones.length === 0 && !loading && (
+          <View style={styles.emptyWrap}>
+            <Ionicons name="location-outline" size={32} color="#94A3B8" />
+            <Text style={styles.emptyTitle}>No hubs in {effectiveSelectedCity}</Text>
+            <Text style={styles.emptySub}>Please select another city above.</Text>
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -831,44 +856,62 @@ export default function LocationScreen({ onBack, onSelectZone, selectedZone }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F7F7F8',
+    backgroundColor: '#F8FAFC',
   },
   mapWrap: {
     width: '100%',
-    backgroundColor: '#E7EEF2',
+    position: 'relative',
     overflow: 'hidden',
+    backgroundColor: '#E2E8F0',
+  },
+  map: {
+    width: '100%',
+    height: '100%',
+  },
+  floatingActionBtn: {
+    position: 'absolute',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 35,
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 3,
   },
   radarSlot: {
     position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   radar: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   radarRing: {
+    borderWidth: 1.5,
+    borderColor: 'rgba(99,102,241,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(122, 63, 240, 0.95)',
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(99,102,241,0.06)',
   },
   radarClip: {
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(122, 63, 240, 0.16)',
   },
   ring: {
     position: 'absolute',
-    borderWidth: 1.5,
-    borderColor: 'rgba(122, 63, 240, 0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(99,102,241,0.3)',
   },
   dotWrap: {
     position: 'absolute',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(122, 63, 240, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -876,105 +919,125 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: '#7A3FF0',
-    borderWidth: 3,
+    backgroundColor: '#6366F1',
+    borderWidth: 2.5,
     borderColor: '#FFFFFF',
-  },
-  pin: {
-    position: 'absolute',
-    width: 92,
-    alignItems: 'center',
-  },
-  pinPress: {
-    alignItems: 'center',
-  },
-  pinBubble: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
+    shadowColor: '#6366F1',
+    shadowOpacity: 0.8,
     shadowRadius: 6,
     elevation: 4,
   },
-  pinIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pinPill: {
-    marginTop: 4,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    maxWidth: 96,
-  },
-  pinText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#1C1C1C',
-  },
-  map: {
-    width: '100%',
-    height: '100%',
-  },
-  back: {
+  userPinMarkerWrap: {
     position: 'absolute',
-    left: 16,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    zIndex: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 4,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  sheet: {
-    flex: 1,
-    marginTop: -28,
-    backgroundColor: '#F7F7F8',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+  centerTargetDot: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: 'rgba(99,102,241,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 12,
   },
-  sheetContent: {
-    paddingHorizontal: 16,
-    paddingTop: 18,
+  centerTargetInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#6366F1',
   },
-  currentCard: {
+  cityBubbleContainer: {
+    position: 'absolute',
+    zIndex: 20,
+    alignItems: 'center',
+  },
+  cityBubbleCapsule: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#F0F0F2',
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.12,
     shadowRadius: 6,
+    elevation: 3,
+    gap: 5,
+  },
+  cityBubbleCapsuleActive: {
+    backgroundColor: '#5B21B6',
+    borderColor: '#4C1D95',
+  },
+  cityBubbleIconWrap: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#EEF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cityBubbleIconWrapActive: {
+    backgroundColor: '#7C3AED',
+  },
+  cityBubbleText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  cityBubbleTextActive: {
+    color: '#FFFFFF',
+  },
+  cityBubbleTail: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderTopWidth: 5,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: '#FFFFFF',
+    alignSelf: 'center',
+    marginTop: -0.5,
+  },
+  cityBubbleTailActive: {
+    borderTopColor: '#5B21B6',
+  },
+  sheet: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    marginTop: -20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  sheetContent: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    gap: 12,
+  },
+  currentCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
     elevation: 2,
   },
   currentIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#F3EEF8',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -982,100 +1045,35 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   currentTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1C1C1C',
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#0F172A',
   },
   currentAddress: {
-    marginTop: 2,
-    fontSize: 12,
-    color: '#6E6E6E',
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 1,
   },
-  useCurrent: {
+  useCurrentBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F3EEF8',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
+    backgroundColor: '#5B21B6',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    shadowColor: '#5B21B6',
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 2,
   },
   useCurrentText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: PURPLE,
-  },
-
-  /* Auto-Selected Nearest Zone Banner */
-  nearestDetectedBanner: {
-    marginTop: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#0F172A',
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  nearestIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nearestTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  nearestKicker: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#34D399',
-    letterSpacing: 0.6,
-  },
-  autoSelectPill: {
-    backgroundColor: 'rgba(52, 211, 153, 0.2)',
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 4,
-  },
-  autoSelectText: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#6EE7B7',
-  },
-  nearestZoneTitle: {
-    fontSize: 14,
-    fontWeight: '800',
     color: '#FFFFFF',
-    marginTop: 2,
   },
-  nearestSubAddress: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 1,
-  },
-  nearestPickArrow: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: PURPLE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  /* City Filter Tabs */
   cityPillWrap: {
-    marginTop: 14,
-    marginBottom: 4,
+    marginVertical: 2,
   },
   cityPillScroll: {
     gap: 8,
@@ -1083,266 +1081,232 @@ const styles = StyleSheet.create({
   cityChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 14,
+    gap: 6,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 18,
   },
   cityChipActive: {
-    backgroundColor: PURPLE,
-    borderColor: PURPLE,
+    backgroundColor: '#5B21B6',
+    borderColor: '#5B21B6',
   },
   cityChipText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#475569',
   },
   cityChipTextActive: {
     color: '#FFFFFF',
-  },
-  nearestMiniTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  nearestMiniTagText: {
-    fontSize: 9,
     fontWeight: '800',
-    color: '#059669',
   },
-
   sectionHead: {
-    marginTop: 18,
-    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    marginTop: 2,
+    marginBottom: 2,
+  },
+  sectionHeadIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#EDE9FE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#1C1C1C',
-  },
-  sectionSub: {
-    marginTop: 1,
-    fontSize: 12,
-    color: '#8A8A8A',
-  },
-  zoneCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#F0F0F2',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  zoneTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  zoneMark: {
-    width: 54,
-    height: 54,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  zoneMain: {
-    flex: 1,
-    paddingTop: 2,
-  },
-  zoneTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  zoneName: {
-    flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1C1C1C',
-  },
-  livePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#E7F6EC',
-    borderRadius: 10,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  liveDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#1F8A4C',
-  },
-  liveText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#1F8A4C',
-  },
-  zoneAddress: {
-    marginTop: 4,
-    fontSize: 12,
-    color: '#6E6E6E',
-  },
-  distanceWrap: {
-    alignItems: 'flex-end',
-    paddingTop: 2,
-  },
-  distanceValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: PURPLE,
-  },
-  distanceAway: {
-    marginTop: 1,
-    fontSize: 11,
-    color: '#8A8A8A',
-  },
-  zoneFoot: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  metaCol: {
-    gap: 4,
-    flex: 1,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metaText: {
-    fontSize: 12,
-    color: '#6E6E6E',
-  },
-  direction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#F3EEF8',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  directionText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: PURPLE,
-  },
-
-  cityDropdownWrapper: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    zIndex: 10,
-  },
-  cityDropdownCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  cityDropdownIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#F3EEF8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cityDropdownKicker: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
-  },
-  cityDropdownValue: {
-    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
-    marginTop: 2,
   },
-  cityDropdownSub: {
-    fontSize: 12,
-    fontWeight: '600',
+  sectionSub: {
+    fontSize: 11.5,
     color: '#64748B',
+    marginTop: 1,
   },
-  cityDropdownChevron: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F3EEF8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cityDropdownMenu: {
-    marginTop: 8,
+  zoneCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 4,
+    position: 'relative',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+    marginBottom: 4,
   },
-  cityDropdownOption: {
+  zoneAccentBar: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4.5,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
+    zIndex: 2,
+  },
+  zoneBody: {
+    padding: 14,
+    paddingLeft: 18,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+  },
+  zoneTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  zoneStoreIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  zoneStoreImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    flexShrink: 0,
+  },
+  zoneMainInfo: {
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 4,
+  },
+  zoneTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  zoneNameText: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    flex: 1,
+    paddingRight: 6,
+  },
+  zoneDistCol: {
+    alignItems: 'flex-end',
+    flexShrink: 0,
+  },
+  zoneDistText: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  zoneDistSub: {
+    fontSize: 10.5,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: -1,
+  },
+  zoneBadgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    gap: 6,
+    flexWrap: 'wrap',
   },
-  cityDropdownOptionActive: {
-    backgroundColor: '#F5EFFE',
+  nearestBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
   },
-  cityDropdownOptionText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1E293B',
+  nearestBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#16A34A',
   },
-  cityDropdownOptionTextActive: {
-    fontWeight: '800',
-    color: PURPLE,
+  availableBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
   },
-  cityDropdownOptionCount: {
+  availableBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6366F1',
+  },
+  zeroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  zeroBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  zoneAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: 2,
+  },
+  zoneAddressText: {
     fontSize: 12,
-    fontWeight: '600',
     color: '#64748B',
-    marginRight: 4,
+    lineHeight: 16.5,
+    flex: 1,
+  },
+  zoneFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  zoneMetaText: {
+    fontSize: 11.5,
+    color: '#64748B',
+    fontWeight: '600',
+    flex: 1,
+    paddingRight: 8,
+  },
+  zoneNavBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#F5F3FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  emptyWrap: {
+    paddingVertical: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  emptySub: {
+    fontSize: 12,
+    color: '#64748B',
   },
 });

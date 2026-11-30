@@ -2,7 +2,7 @@
   "expo": {
     "name": "Evegah Rider",
     "slug": "evegah-rider",
-    "version": "1.4.0",
+    "version": "1.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "io.ionic.evegah",
-      "buildNumber": "1.4.0",
+      "buildNumber": "12",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "Evegah needs your location to show nearby electric scooters, battery swapping stations, and provide live ride navigation.",
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "io.ionic.evegah",
-      "versionCode": 16,
+      "versionCode": 23,
       "blockedPermissions": [
         "android.permission.ACTIVITY_RECOGNITION"
       ],
@@ -58,7 +58,23 @@
         }
       ],
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase { *; }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-keep class androidx.startup.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.room.RoomOpenHelper$Delegate { *; }\n-dontwarn androidx.work.**\n-dontwarn androidx.room.**\n-dontwarn androidx.startup.**"
+          }
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
+        }
+      ]
     ],
     "extra": {
       "eas": {

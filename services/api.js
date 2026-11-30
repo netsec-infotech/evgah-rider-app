@@ -2,7 +2,7 @@ import { NativeModules, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 const REMOTE_BASE = 'https://evegah.cloud/api';
-const LAN_IP = '192.168.10.13';
+const LAN_IP = '192.168.10.9';
 
 const TOKEN_KEY = 'evegah_rider_auth_token';
 const RIDER_KEY = 'evegah_rider_profile';
@@ -104,6 +104,7 @@ function getLocalCandidates() {
 
   // 1. Prioritize LAN IP so physical devices on Wi-Fi connect directly
   candidates.push(`http://${LAN_IP}:5000/api`);
+  candidates.push('http://192.168.10.13:5000/api');
 
   // 2. Android emulator host loopback
   if (Platform.OS === 'android') {

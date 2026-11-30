@@ -42,3 +42,6 @@ test/
 # generated native folders
 /ios
 /android
+
+*.aab
+*.apk
