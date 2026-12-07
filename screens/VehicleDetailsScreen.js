@@ -1469,174 +1469,170 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
 
                 {/* White Body: Pickup & Drop Address Selection Rows */}
                 <View style={styles.flexiWhiteBody}>
-                  {/* Pickup / Delivery Address Row */}
-                  <Pressable
-                    onPress={() => {
-                      if (!flexiEnabled) setFlexiEnabled(true);
-                      openAddressPicker('pickup');
-                    }}
-                    style={styles.flexiAddressRow}
-                  >
-                    <View style={styles.flexiAddressCopy}>
-                      <Text style={styles.flexiAddressKicker}>
-                        {flexiEnabled
-                          ? 'Pickup / Delivery Location *'
-                          : 'Deliver & Pickup the EV from'}
-                      </Text>
-                      {flexiPickupAddress ? (
-                        <Text
-                          style={styles.flexiSelectedAddressText}
-                          numberOfLines={2}
+                  {flexiEnabled ? (
+                    <>
+                      {/* Pickup / Delivery Address Row */}
+                      <Pressable
+                        onPress={() => openAddressPicker('pickup')}
+                        style={styles.flexiAddressRow}
+                      >
+                        <View style={styles.flexiAddressCopy}>
+                          <Text style={styles.flexiAddressKicker}>
+                            Pickup / Delivery Location *
+                          </Text>
+                          {flexiPickupAddress ? (
+                            <Text
+                              style={styles.flexiSelectedAddressText}
+                              numberOfLines={2}
+                            >
+                              {cleanAddressText(flexiPickupAddress)}
+                            </Text>
+                          ) : (
+                            <Text
+                              style={[styles.flexiSelectedAddressText, { color: '#94A3B8', fontWeight: '500' }]}
+                              numberOfLines={1}
+                            >
+                              Select vehicle pickup location
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={styles.flexiAddAddressBtn}>
+                          <Text style={styles.flexiAddAddressText}>
+                            {flexiPickupAddress ? 'Change' : 'Select'}
+                          </Text>
+                          <Ionicons
+                            name="chevron-forward"
+                            size={15}
+                            color={FLEXI_PURPLE}
+                          />
+                        </View>
+                      </Pressable>
+
+                      {/* Checkbox: Same delivery and pickup location */}
+                      <Pressable
+                        onPress={() => {
+                          const nextSame = !sameFlexiLocation;
+                          setSameFlexiLocation(nextSame);
+                          if (nextSame && flexiPickupAddress) {
+                            setFlexiDropAddress(cleanAddressText(flexiPickupAddress));
+                          }
+                        }}
+                        style={styles.flexiSameLocRow}
+                      >
+                        <View
+                          style={[
+                            styles.flexiCheckbox,
+                            sameFlexiLocation && styles.flexiCheckboxOn,
+                          ]}
                         >
-                          {cleanAddressText(flexiPickupAddress)}
+                          {sameFlexiLocation ? (
+                            <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                          ) : null}
+                        </View>
+                        <Text style={styles.flexiSameLocText}>
+                          Same Drop and Pickup location
                         </Text>
-                      ) : (
-                        <Text
-                          style={[styles.flexiSelectedAddressText, { color: '#94A3B8', fontWeight: '500' }]}
-                          numberOfLines={1}
+                      </Pressable>
+
+                      {/* Drop / Return Location Row (Always shown when Flexi is selected or when Same Location is unchecked so rider can add BOTH Pickup and Drop) */}
+                      {!sameFlexiLocation ? (
+                        <Pressable
+                          onPress={() => openAddressPicker('drop')}
+                          style={[styles.flexiAddressRow, styles.flexiDropAddressRow]}
                         >
-                          Select vehicle pickup location
-                        </Text>
-                      )}
-                    </View>
+                          <View style={styles.flexiAddressCopy}>
+                            <Text style={styles.flexiAddressKicker}>
+                              Drop / Return Location *
+                            </Text>
+                            {flexiDropAddress ? (
+                              <Text
+                                style={styles.flexiSelectedAddressText}
+                                numberOfLines={2}
+                              >
+                                {cleanAddressText(flexiDropAddress)}
+                              </Text>
+                            ) : (
+                              <Text
+                                style={[styles.flexiSelectedAddressText, { color: '#94A3B8', fontWeight: '500' }]}
+                                numberOfLines={1}
+                              >
+                                Select vehicle drop-off location
+                              </Text>
+                            )}
+                          </View>
 
-                    <View style={styles.flexiAddAddressBtn}>
-                      <Text style={styles.flexiAddAddressText}>
-                        {flexiPickupAddress ? 'Change' : 'Select'}
-                      </Text>
-                      <Ionicons
-                        name="chevron-forward"
-                        size={15}
-                        color={FLEXI_PURPLE}
-                      />
-                    </View>
-                  </Pressable>
-
-                  {/* Checkbox: Same delivery and pickup location */}
-                  <Pressable
-                    onPress={() => {
-                      const nextSame = !sameFlexiLocation;
-                      setSameFlexiLocation(nextSame);
-                      if (nextSame && flexiPickupAddress) {
-                        setFlexiDropAddress(cleanAddressText(flexiPickupAddress));
-                      }
-                    }}
-                    style={styles.flexiSameLocRow}
-                  >
-                    <View
-                      style={[
-                        styles.flexiCheckbox,
-                        sameFlexiLocation && styles.flexiCheckboxOn,
-                      ]}
-                    >
-                      {sameFlexiLocation ? (
-                        <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                          <View style={styles.flexiAddAddressBtn}>
+                            <Text style={styles.flexiAddAddressText}>
+                              {flexiDropAddress ? 'Change' : 'Select'}
+                            </Text>
+                            <Ionicons
+                              name="chevron-forward"
+                              size={15}
+                              color={FLEXI_PURPLE}
+                            />
+                          </View>
+                        </Pressable>
                       ) : null}
-                    </View>
-                    <Text style={styles.flexiSameLocText}>
-                      Same Drop and Pickup location
-                    </Text>
-                  </Pressable>
 
-                  {/* Drop / Return Location Row (Always shown when Flexi is selected or when Same Location is unchecked so rider can add BOTH Pickup and Drop) */}
-                  {!sameFlexiLocation ? (
-                    <Pressable
-                      onPress={() => {
-                        if (!flexiEnabled) setFlexiEnabled(true);
-                        openAddressPicker('drop');
-                      }}
-                      style={[styles.flexiAddressRow, styles.flexiDropAddressRow]}
-                    >
-                      <View style={styles.flexiAddressCopy}>
-                        <Text style={styles.flexiAddressKicker}>
-                          Drop / Return Location *
-                        </Text>
-                        {flexiDropAddress ? (
-                          <Text
-                            style={styles.flexiSelectedAddressText}
-                            numberOfLines={2}
-                          >
-                            {cleanAddressText(flexiDropAddress)}
-                          </Text>
-                        ) : (
-                          <Text
-                            style={[styles.flexiSelectedAddressText, { color: '#94A3B8', fontWeight: '500' }]}
-                            numberOfLines={1}
-                          >
-                            Select vehicle drop-off location
-                          </Text>
-                        )}
-                      </View>
+                      {/* Real-time Distance & Delivery Fee Card */}
+                      {pickupKm > 0 || dropKm > 0 ? (
+                        <View style={styles.flexiDistanceBreakdownCard}>
+                          <View style={styles.flexiDistHeaderRow}>
+                            <Ionicons name="speedometer-outline" size={16} color={FLEXI_PURPLE} />
+                            <Text style={styles.flexiDistHeaderTitle}>
+                              Doorstep Distance from {zoneCoords.name.replace(/Zone/i, '').trim()} Hub
+                            </Text>
+                          </View>
 
-                      <View style={styles.flexiAddAddressBtn}>
-                        <Text style={styles.flexiAddAddressText}>
-                          {flexiDropAddress ? 'Change' : 'Select'}
-                        </Text>
-                        <Ionicons
-                          name="chevron-forward"
-                          size={15}
-                          color={FLEXI_PURPLE}
-                        />
-                      </View>
-                    </Pressable>
+                          {pickupKm > 0 ? (
+                            <View style={styles.flexiDistRow}>
+                              <View style={styles.flexiDistIconTag}>
+                                <Text style={styles.flexiDistTagText}>PICKUP</Text>
+                              </View>
+                              <Text style={styles.flexiDistLabel} numberOfLines={1}>
+                                {pickupKm} km from Hub (@ ₹30/km)
+                              </Text>
+                              <Text style={styles.flexiDistVal}>₹{pickupDeliveryCharge}</Text>
+                            </View>
+                          ) : null}
+
+                          {sameFlexiLocation && pickupKm > 0 ? (
+                            <View style={styles.flexiDistRow}>
+                              <View style={[styles.flexiDistIconTag, { backgroundColor: '#EDE9FE' }]}>
+                                <Text style={[styles.flexiDistTagText, { color: '#6D28D9' }]}>DROP</Text>
+                              </View>
+                              <Text style={styles.flexiDistLabel} numberOfLines={1}>
+                                {pickupKm} km to Hub (@ ₹30/km)
+                              </Text>
+                              <Text style={styles.flexiDistVal}>₹{pickupDeliveryCharge}</Text>
+                            </View>
+                          ) : dropKm > 0 ? (
+                            <View style={styles.flexiDistRow}>
+                              <View style={[styles.flexiDistIconTag, { backgroundColor: '#EDE9FE' }]}>
+                                <Text style={[styles.flexiDistTagText, { color: '#6D28D9' }]}>DROP</Text>
+                              </View>
+                              <Text style={styles.flexiDistLabel} numberOfLines={1}>
+                                {dropKm} km to Hub (@ ₹30/km)
+                              </Text>
+                              <Text style={styles.flexiDistVal}>₹{dropDeliveryCharge}</Text>
+                            </View>
+                          ) : null}
+
+                          <View style={styles.flexiDistDivider} />
+
+                          <View style={styles.flexiDistTotalRow}>
+                            <Text style={styles.flexiDistTotalLabel}>
+                              Total Flexi Delivery ({totalDeliveryKm} km)
+                            </Text>
+                            <Text style={styles.flexiDistTotalVal}>₹{totalDeliveryCharge}</Text>
+                          </View>
+                        </View>
+                      ) : null}
+
+                      <View style={styles.flexiBodyDivider} />
+                    </>
                   ) : null}
-
-                  {/* Real-time Distance & Delivery Fee Card */}
-                  {flexiEnabled && (pickupKm > 0 || dropKm > 0) ? (
-                    <View style={styles.flexiDistanceBreakdownCard}>
-                      <View style={styles.flexiDistHeaderRow}>
-                        <Ionicons name="speedometer-outline" size={16} color={FLEXI_PURPLE} />
-                        <Text style={styles.flexiDistHeaderTitle}>
-                          Doorstep Distance from {zoneCoords.name.replace(/Zone/i, '').trim()} Hub
-                        </Text>
-                      </View>
-
-                      {pickupKm > 0 ? (
-                        <View style={styles.flexiDistRow}>
-                          <View style={styles.flexiDistIconTag}>
-                            <Text style={styles.flexiDistTagText}>PICKUP</Text>
-                          </View>
-                          <Text style={styles.flexiDistLabel} numberOfLines={1}>
-                            {pickupKm} km from Hub (@ ₹30/km)
-                          </Text>
-                          <Text style={styles.flexiDistVal}>₹{pickupDeliveryCharge}</Text>
-                        </View>
-                      ) : null}
-
-                      {sameFlexiLocation && pickupKm > 0 ? (
-                        <View style={styles.flexiDistRow}>
-                          <View style={[styles.flexiDistIconTag, { backgroundColor: '#EDE9FE' }]}>
-                            <Text style={[styles.flexiDistTagText, { color: '#6D28D9' }]}>DROP</Text>
-                          </View>
-                          <Text style={styles.flexiDistLabel} numberOfLines={1}>
-                            {pickupKm} km to Hub (@ ₹30/km)
-                          </Text>
-                          <Text style={styles.flexiDistVal}>₹{pickupDeliveryCharge}</Text>
-                        </View>
-                      ) : dropKm > 0 ? (
-                        <View style={styles.flexiDistRow}>
-                          <View style={[styles.flexiDistIconTag, { backgroundColor: '#EDE9FE' }]}>
-                            <Text style={[styles.flexiDistTagText, { color: '#6D28D9' }]}>DROP</Text>
-                          </View>
-                          <Text style={styles.flexiDistLabel} numberOfLines={1}>
-                            {dropKm} km to Hub (@ ₹30/km)
-                          </Text>
-                          <Text style={styles.flexiDistVal}>₹{dropDeliveryCharge}</Text>
-                        </View>
-                      ) : null}
-
-                      <View style={styles.flexiDistDivider} />
-
-                      <View style={styles.flexiDistTotalRow}>
-                        <Text style={styles.flexiDistTotalLabel}>
-                          Total Flexi Delivery ({totalDeliveryKm} km)
-                        </Text>
-                        <Text style={styles.flexiDistTotalVal}>₹{totalDeliveryCharge}</Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.flexiBodyDivider} />
 
                   {/* Things to keep in mind -> */}
                   <Pressable
