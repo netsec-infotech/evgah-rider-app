@@ -17,6 +17,7 @@ import { useEventListener } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { openPrivacyPolicy, openTerms } from '../utils/legal';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -641,9 +642,9 @@ export default function LoginScreen({ onContinue, onBack }) {
 
           <Text style={styles.terms}>By continuing you agree to our</Text>
           <Text style={styles.termsLinks}>
-            <Text style={styles.termsLink}>Terms of Service</Text>
+            <Text style={styles.termsLink} onPress={openTerms}>Terms of Service</Text>
             {'  •  '}
-            <Text style={styles.termsLink}>Privacy Policy</Text>
+            <Text style={styles.termsLink} onPress={openPrivacyPolicy}>Privacy Policy</Text>
           </Text>
         </View>
         <Image

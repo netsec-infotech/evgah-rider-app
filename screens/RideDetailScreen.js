@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { StatusBar } from 'expo-status-bar';
+import { PRIVACY_POLICY_URL, openPrivacyPolicy } from '../utils/legal';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
@@ -58,6 +59,9 @@ function invoiceHtml(ride) {
     <p><strong>Pickup</strong><br/>${ride.pickup || ''}<br/>${ride.pickupWhen || ''}</p>
     <p><strong>Drop</strong><br/>${ride.drop || ''}<br/>${ride.dropWhen || ''}</p>
     <table style="width:100%;border-collapse:collapse;margin-top:12px">${lines}</table>
+    <p style="margin-top:24px;font-size:11px;color:#6e6878;text-align:center">
+      Your data is handled as per our <a href="${PRIVACY_POLICY_URL}" style="color:#6d28d9">Privacy Policy</a><br/>${PRIVACY_POLICY_URL}
+    </p>
   </body></html>`;
 }
 
@@ -327,6 +331,12 @@ export default function RideDetailScreen({ ride, onBack }) {
               <Text style={styles.totalLabel}>Total paid</Text>
               <Text style={styles.totalValue}>{rupee(ride.fare)}</Text>
             </View>
+            <Text style={styles.privacyNote}>
+              Your data is handled as per our{' '}
+              <Text style={styles.privacyLink} onPress={openPrivacyPolicy}>
+                Privacy Policy
+              </Text>
+            </Text>
           </View>
         </View>
       </ScrollView>
@@ -621,6 +631,18 @@ const styles = StyleSheet.create({
     color: PURPLE,
     fontSize: 18,
     fontWeight: '800',
+  },
+  privacyNote: {
+    marginTop: 14,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#6E6878',
+    textAlign: 'center',
+  },
+  privacyLink: {
+    color: PURPLE,
+    fontWeight: '800',
+    textDecorationLine: 'underline',
   },
   footer: {
     backgroundColor: '#F7F6FB',

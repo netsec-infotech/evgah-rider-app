@@ -13,6 +13,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { openPrivacyPolicy } from '../utils/legal';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
@@ -33,7 +34,7 @@ export default function AboutScreen({ onBack, onExplore }) {
   };
 
   const handleOpenPrivacy = () => {
-    Linking.openURL('https://evegah.cloud/privacy').catch(() => {});
+    openPrivacyPolicy();
   };
 
   const handleOpenTerms = () => {

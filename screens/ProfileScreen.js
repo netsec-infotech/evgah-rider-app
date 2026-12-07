@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { openPrivacyPolicy } from '../utils/legal';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
@@ -265,6 +266,12 @@ export default function ProfileScreen({
           icon: 'information-circle-outline',
           title: 'About Evegah',
           onPress: onAbout,
+        },
+        {
+          id: 'privacy',
+          icon: 'shield-checkmark-outline',
+          title: 'Privacy Policy',
+          onPress: openPrivacyPolicy,
         },
         {
           id: 'personal',
