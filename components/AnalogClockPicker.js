@@ -55,9 +55,9 @@ export function parseClockString(value) {
   const match = String(value || '').match(/(\d{1,2}):?(\d{2})?\s*(AM|PM)?/i);
   if (!match) return getCurrentClockTime();
   let h = parseInt(match[1], 10);
-  if (h === 0) h = 12;
   const m = match[2] != null ? match[2] : '00';
-  const mer = (match[3] || (h >= 12 && h !== 12 ? 'PM' : 'AM')).toUpperCase();
+  const mer = (match[3] || (h >= 12 ? 'PM' : 'AM')).toUpperCase();
+  if (h === 0) h = 12;
   const clampedH = h > 12 ? h - 12 : h;
   return { hour: clampedH, minute: m.padStart(2, '0'), meridiem: mer };
 }
@@ -232,6 +232,7 @@ export function AnalogClockDial({
   minTime,
   onSelectHour,
   onSelectMinute,
+  onHourRelease,
 }) {
   const isHourMode = mode === 'hour';
   const opHours = useMemo(() => parseOperatingHours(operatingHours), [operatingHours]);
@@ -309,8 +310,12 @@ export function AnalogClockDial({
         style={styles.dialFace}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
         onResponderGrant={handleTouch}
         onResponderMove={handleTouch}
+        onResponderRelease={() => {
+          if (isHourMode) onHourRelease?.();
+        }}
       >
         {/* Subtle decorative inner guide ring */}
         <View pointerEvents="none" style={styles.innerRingGuide} />
@@ -478,7 +483,6 @@ export default function AnalogClockModal({
     if (minTime && h24 === minTime.hour24 && parseInt(minute, 10) < minTime.minute) {
       setMinute(String(minTime.minute).padStart(2, '0'));
     }
-    setMode('minute');
   };
 
   const handleSelectMinute = (m) => {
@@ -682,6 +686,7 @@ export default function AnalogClockModal({
             operatingHours={operatingHours}
             minTime={minTime}
             onSelectHour={handleSelectHour}
+            onHourRelease={() => setMode('minute')}
             onSelectMinute={handleSelectMinute}
           />
 

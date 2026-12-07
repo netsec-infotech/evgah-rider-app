@@ -663,7 +663,6 @@ function ClockPopup({ blurTarget, time, title, operatingHours, minTime, onClose,
     if (minTime && h24 === minTime.hour24 && parseInt(minute, 10) < minTime.minute) {
       setMinute(String(minTime.minute).padStart(2, '0'));
     }
-    setMode('minute');
   };
 
   const handleSelectMinute = (m) => {
@@ -692,7 +691,7 @@ function ClockPopup({ blurTarget, time, title, operatingHours, minTime, onClose,
         <>
           <Text style={styles.popupTitle}>{title}</Text>
           <Text style={styles.popupHint}>
-            {mode === 'hour' ? 'Tap an operational hour' : 'Tap or drag any minute (00–59)'}
+            {mode === 'hour' ? 'Tap or drag to an operational hour' : 'Tap or drag any minute (00–59)'}
           </Text>
 
           {/* Zone Operating Hours Banner */}
@@ -793,6 +792,7 @@ function ClockPopup({ blurTarget, time, title, operatingHours, minTime, onClose,
             operatingHours={operatingHours}
             minTime={minTime}
             onSelectHour={handleSelectHour}
+            onHourRelease={() => setMode('minute')}
             onSelectMinute={handleSelectMinute}
           />
 
