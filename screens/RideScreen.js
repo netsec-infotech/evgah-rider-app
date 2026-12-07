@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   BackHandler,
   Dimensions,
   Linking,
@@ -33,6 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { apiGet, apiPost, getStoredRider } from '../services/api';
 import { bmsService } from '../services/bmsService';
+import { resolveRideStartMs } from '../utils/rideClock';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
@@ -178,6 +180,20 @@ export default function RideScreen({
       if (payuPollRef.current) clearInterval(payuPollRef.current);
     };
   }, []);
+
+  const rideStartRef = useRef(null);
+
+  useEffect(() => {
+    let mounted = true;
+    resolveRideStartMs(receipt?.bookingId, trip?.rideStartAt, trip?.pickupAt).then((startMs) => {
+      if (!mounted) return;
+      rideStartRef.current = startMs;
+      setSeconds(Math.max(1, Math.floor((Date.now() - startMs) / 1000)));
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [receipt?.bookingId, trip?.rideStartAt, trip?.pickupAt]);
 
   // Fetch live backend zone packages strictly for the rider's active scooter model
   useEffect(() => {
@@ -852,12 +868,26 @@ export default function RideScreen({
     };
   }, [seconds, extraFareTotal, bmsSoc, onEnd]);
 
+  // Rental time keeps running while the EV is locked or the app is backgrounded,
+  // so elapsed time is always derived from the wall clock, never accumulated.
   useEffect(() => {
-    const id = setInterval(() => {
-      setSeconds((value) => (pausedLock ? value : value + 1));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [pausedLock]);
+    const tick = () => {
+      const startMs = rideStartRef.current;
+      if (startMs) {
+        setSeconds(Math.max(1, Math.floor((Date.now() - startMs) / 1000)));
+      } else {
+        setSeconds((value) => value + 1);
+      }
+    };
+    const id = setInterval(tick, 1000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, []);
 
   const activeModeObj =
     RIDE_MODES.find((m) => m.id === rideMode) || RIDE_MODES[1];
