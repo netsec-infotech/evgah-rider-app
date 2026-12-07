@@ -122,7 +122,7 @@ export default function VehicleListScreen({
   const [isLoading, setIsLoading] = useState(true);
 
   // Real Filter States
-  const [sortBy, setSortBy] = useState('recommended'); // 'recommended' | 'price_asc' | 'price_desc' | 'speed' | 'range'
+  const [sortBy, setSortBy] = useState('recommended'); // 'recommended' | 'price_asc' | 'price_desc' | 'range'
   const [priceRange, setPriceRange] = useState('all'); // 'all' | 'under200' | '200_300' | 'above300'
   const [selectedModel, setSelectedModel] = useState('all');
   const [savedFilter, setSavedFilter] = useState(false);
@@ -562,8 +562,6 @@ export default function VehicleListScreen({
       list.sort((a, b) => a.priceNum - b.priceNum);
     } else if (sortBy === 'price_desc') {
       list.sort((a, b) => b.priceNum - a.priceNum);
-    } else if (sortBy === 'speed') {
-      list.sort((a, b) => b.speedNum - a.speedNum);
     } else if (sortBy === 'range') {
       list.sort((a, b) => b.rangeNum - a.rangeNum);
     }
@@ -591,8 +589,6 @@ export default function VehicleListScreen({
         return 'Price: Low to High';
       case 'price_desc':
         return 'Price: High to Low';
-      case 'speed':
-        return 'Top Speed';
       case 'range':
         return 'Longest Range';
       default:
@@ -1005,7 +1001,6 @@ export default function VehicleListScreen({
               { id: 'recommended', label: 'Recommended' },
               { id: 'price_asc', label: 'Price: Low to High' },
               { id: 'price_desc', label: 'Price: High to Low' },
-              { id: 'speed', label: 'Top Speed' },
               { id: 'range', label: 'Longest Range' },
             ].map((opt) => {
               const selected = sortBy === opt.id;
