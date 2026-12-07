@@ -29,6 +29,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, resolveMediaUrl } from '../services/api';
+import { VEHICLE_RANGE } from '../utils/vehicleRange';
 import AnalogClockModal, {
   formatClockString,
   parseOperatingHours,
@@ -186,7 +187,7 @@ const VEHICLES = [
     price: '₹149/day',
     swap: '2 min swap',
     line: 'Light for every day',
-    range: '40-60 km',
+    range: VEHICLE_RANGE,
     speed: '25 km/h',
     tint: '#EEF3FF',
     accent: '#3B5BDB',
@@ -199,7 +200,7 @@ const VEHICLES = [
     price: '₹199/day',
     swap: '2 min swap',
     line: 'Smooth city miles',
-    range: '70-90 km',
+    range: VEHICLE_RANGE,
     speed: '45 km/h',
     tint: '#F6F1FC',
     accent: '#4A168C',
@@ -212,7 +213,7 @@ const VEHICLES = [
     price: '₹229/day',
     swap: '2 min swap',
     line: 'Quiet across town',
-    range: '80-90 km',
+    range: VEHICLE_RANGE,
     speed: '45 km/h',
     tint: '#F3FBF6',
     accent: '#15803D',
@@ -225,7 +226,7 @@ const VEHICLES = [
     price: '₹279/day',
     swap: 'Dual Pack',
     line: 'Built for longer rides',
-    range: '110-130 km',
+    range: VEHICLE_RANGE,
     speed: '75 km/h',
     tint: '#FFF6F2',
     accent: '#C2410C',
@@ -1831,7 +1832,6 @@ export default function HomeScreen({
             ...item,
             tag: live.category || item.tag,
             line: live.tagline || item.line,
-            range: live.range || item.range,
             speed: live.top_speed || item.speed,
             battery: live.battery_capacity,
             motor: live.motor_power,

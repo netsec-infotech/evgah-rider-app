@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiGet, apiPost } from '../services/api';
+import { VEHICLE_RANGE } from '../utils/vehicleRange';
 import { WebView } from 'react-native-webview';
 
 const BRAND_PURPLE = '#4A168C';
@@ -453,7 +454,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
               {`${vehicle?.name || 'Evegah Pro'} ${vehicle?.edition || 'Smart Long Range'}`}
             </Text>
             <Text style={styles.vehicleSpecs} numberOfLines={1}>
-              {`${vehicle?.range || '70-90 km'} · Electric · Automatic`}
+              {`${VEHICLE_RANGE} · Electric · Automatic`}
             </Text>
             <View style={styles.vehiclePriceRow}>
               <Text style={styles.vehiclePrice}>{rupee(fare)}</Text>

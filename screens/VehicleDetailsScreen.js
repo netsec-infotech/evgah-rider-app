@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { cleanAddressText } from '../utils/flexiAddressUtils';
 import { apiGet, resolveMediaUrl } from '../services/api';
+import { VEHICLE_RANGE } from '../utils/vehicleRange';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const PRIMARY_BLUE = '#3729E8';
@@ -308,7 +309,7 @@ const EXTRA = {
       rrLabel: 'Rear tyre life',
       rrValue: '34k km',
       bottomLabel: 'Zone motor & range health',
-      bottomValue: '2500 W • 90 km',
+      bottomValue: `2500 W • ${VEHICLE_RANGE}`,
     },
     popularFeatures: [
       { key: 'vled', label: 'Dual Matrix V-LED', image: require('../assets/home/city-top.png'), scale: 1.15, rotate: '0deg' },
@@ -1377,7 +1378,7 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
             </View>
 
             <View style={styles.breadcrumbsRow}>
-              <Text style={styles.breadcrumbItem}>{vehicle?.range || '70-90 km'}</Text>
+              <Text style={styles.breadcrumbItem}>{VEHICLE_RANGE}</Text>
               <Text style={styles.breadcrumbSep}>|</Text>
               <Text style={styles.breadcrumbItem}>Electric</Text>
               <Text style={styles.breadcrumbSep}>|</Text>
