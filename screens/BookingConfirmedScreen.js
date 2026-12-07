@@ -277,7 +277,7 @@ export default function BookingConfirmedScreen({ vehicle, trip, receipt, onBack,
                 {vehicle?.line || 'Heavy-Duty Cargo & Delivery EV.'}
               </Text>
               <Text style={styles.vehicleReceiptSpecs}>
-                {vehicle?.range || '70–90 km'} · {vehicle?.speed || '45 km/h'}
+                {vehicle?.range || '70–90 km'} · Electric
               </Text>
 
               <DashedRule />

@@ -453,7 +453,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
               {`${vehicle?.name || 'Evegah Pro'} ${vehicle?.edition || 'Smart Long Range'}`}
             </Text>
             <Text style={styles.vehicleSpecs} numberOfLines={1}>
-              {`${vehicle?.range || '70-90 km'} · Electric · Automatic`}
+              {`${vehicle?.range || '70-90 km'} · Electric`}
             </Text>
             <View style={styles.vehiclePriceRow}>
               <Text style={styles.vehiclePrice}>{rupee(fare)}</Text>

@@ -352,16 +352,6 @@ function RideCard({ vehicle, index, totalCount, scrollX, active, onOpenVehicle, 
 
             <View style={styles.rideSpec}>
               <View style={styles.rideSpecIconBox}>
-                <Ionicons name="speedometer" size={13} color={TAB_PURPLE} />
-              </View>
-              <Text style={styles.rideSpecValue}>{vehicle.speed}</Text>
-              <Text style={styles.rideSpecLabel}>Top Speed</Text>
-            </View>
-
-            <View style={styles.rideSpecDivider} />
-
-            <View style={styles.rideSpec}>
-              <View style={styles.rideSpecIconBox}>
                 <Ionicons name="battery-charging" size={13} color="#15803D" />
               </View>
               <Text style={styles.rideSpecValue}>{vehicle.swap || '2m Swap'}</Text>
