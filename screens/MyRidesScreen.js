@@ -17,6 +17,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, getStoredRider, last10, shortDate } from '../services/api';
+import { VEHICLE_RANGE } from '../utils/vehicleRange';
 
 const BRAND_PURPLE = '#240B4C';
 const BRAND_PURPLE_ACCENT = '#5B21B6';
@@ -143,7 +144,7 @@ function mapRide(item) {
     rawCreatedAt: item.created_at || item.start_date || item.pickup_date || new Date().toISOString(),
     span: item.package_type || 'Daily',
     distance: item.distance_km ? `${item.distance_km} km` : '14.2 km',
-    range: item.range_km ? `${item.range_km} km` : (item.range || '80-90 km'),
+    range: VEHICLE_RANGE,
     topSpeed: item.top_speed ? `${item.top_speed} km/h` : (item.topSpeed || '45 km/h'),
     battery: item.battery_pct ? `${Math.round(item.battery_pct)}%` : '92%',
     plan: item.package_type || 'Daily',

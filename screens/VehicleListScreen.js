@@ -15,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, resolveMediaUrl } from '../services/api';
+import { VEHICLE_RANGE, VEHICLE_RANGE_KM } from '../utils/vehicleRange';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const PURPLE = '#300D4F';
@@ -36,13 +37,13 @@ const DEFAULT_MODELS = [
     tag: 'E-Scooter',
     edition: 'Smart Li-Ion Edition',
     line: 'Smooth city miles',
-    km: '70-90 km',
-    rangeNum: 80,
+    km: VEHICLE_RANGE,
+    rangeNum: VEHICLE_RANGE_KM,
     fuel: 'Electric',
     transmission: 'Automatic',
     rto: 'GJ06',
     Zone: 'Zone · Gotri Zone, Vadodara',
-    range: '70-90 km',
+    range: VEHICLE_RANGE,
     speed: '30 km/h',
     speedNum: 30,
     deposit: 0,
@@ -55,13 +56,13 @@ const DEFAULT_MODELS = [
     tag: 'E-Scooter',
     edition: 'Revotron Urban Commuter XM',
     line: 'Quiet across town',
-    km: '80-90 km',
-    rangeNum: 85,
+    km: VEHICLE_RANGE,
+    rangeNum: VEHICLE_RANGE_KM,
     fuel: 'Electric',
     transmission: 'Automatic',
     rto: 'GJ06',
     Zone: 'Zone · Gotri Zone, Vadodara',
-    range: '80-90 km',
+    range: VEHICLE_RANGE,
     speed: '45 km/h',
     speedNum: 45,
     deposit: 0,
@@ -74,13 +75,13 @@ const DEFAULT_MODELS = [
     tag: 'E-Scooter',
     edition: 'Lite Everyday City Edition',
     line: 'Light for every day',
-    km: '40-60 km',
-    rangeNum: 50,
+    km: VEHICLE_RANGE,
+    rangeNum: VEHICLE_RANGE_KM,
     fuel: 'Electric',
     transmission: 'Automatic',
     rto: 'GJ06',
     Zone: 'Zone · Gotri Zone, Vadodara',
-    range: '40-60 km',
+    range: VEHICLE_RANGE,
     speed: '25 km/h',
     speedNum: 25,
     deposit: 0,
@@ -93,13 +94,13 @@ const DEFAULT_MODELS = [
     tag: 'E-Scooter',
     edition: 'Sharp Dual-Battery Long Range',
     line: 'Built for longer rides',
-    km: '110-130 km',
-    rangeNum: 120,
+    km: VEHICLE_RANGE,
+    rangeNum: VEHICLE_RANGE_KM,
     fuel: 'Electric',
     transmission: 'Automatic',
     rto: 'GJ06',
     Zone: 'Zone · Gotri Zone, Vadodara',
-    range: '110-130 km',
+    range: VEHICLE_RANGE,
     speed: '75 km/h',
     speedNum: 75,
     deposit: 0,
@@ -390,7 +391,7 @@ export default function VehicleListScreen({
         }
 
         const speedVal = m.top_speed || m.topSpeed || `${30 + index * 15} km/h`;
-        const rangeVal = m.range || `${70 + index * 15}-${90 + index * 15} km`;
+        const rangeVal = VEHICLE_RANGE;
 
         return {
           id: String(m.id || m.code || `model-${index}`),
@@ -407,7 +408,7 @@ export default function VehicleListScreen({
           emi: `+₹${mExtra} ${mRule}`,
           km: rangeVal,
           range: rangeVal,
-          rangeNum: parseInt(rangeVal) || 75,
+          rangeNum: VEHICLE_RANGE_KM,
           fuel: 'Electric',
           transmission: 'Automatic',
           rto: 'GJ06',
@@ -492,7 +493,7 @@ export default function VehicleListScreen({
       }
 
       const speedVal = m.top_speed || m.topSpeed || `${30 + index * 15} km/h`;
-      const rangeVal = m.range || `${70 + index * 15}-${90 + index * 15} km`;
+      const rangeVal = VEHICLE_RANGE;
 
       return {
         id: String(m.id || m.code || `model-${index}`),
@@ -509,7 +510,7 @@ export default function VehicleListScreen({
         emi: emiRate,
         km: rangeVal,
         range: rangeVal,
-        rangeNum: parseInt(rangeVal) || 75,
+        rangeNum: VEHICLE_RANGE_KM,
         fuel: 'Electric',
         transmission: 'Automatic',
         rto: 'GJ06',
