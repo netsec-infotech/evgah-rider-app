@@ -31,7 +31,6 @@ import { apiGet, resolveMediaUrl } from '../services/api';
 const { width: SCREEN_W } = Dimensions.get('window');
 const PRIMARY_BLUE = '#3729E8';
 const FLEXI_PURPLE = '#4A168C';
-const STORY_VIDEO = require('../assets/home/vid1.mp4');
 const GOOGLE_MAPS_KEY = 'AIzaSyC_Pn12n9hRH5jQdxU7hQUOPDy820ehjwo';
 
 function haversineDistKm(lat1, lon1, lat2, lon2) {
@@ -423,8 +422,7 @@ const QUESTIONS = [
 function VehicleStoryModal({ videoSource, onClose }) {
   const insets = useSafeAreaInsets();
   const [muted, setMuted] = useState(false);
-  const src = videoSource || STORY_VIDEO;
-  const player = useVideoPlayer(src, (instance) => {
+  const player = useVideoPlayer(videoSource, (instance) => {
     instance.loop = true;
     instance.muted = false;
     instance.play();
@@ -993,12 +991,12 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
       .then((res) => {
         if (!mounted) return;
         const models = res?.data || (Array.isArray(res) ? res : []);
-        const matched = models.find(
-          (m) =>
-            (vehicle?.modelId && m.id === vehicle.modelId) ||
-            String(m.name || '').toLowerCase() === String(vehicleName).toLowerCase() ||
-            String(vehicleName).toLowerCase().includes(String(m.name || '').toLowerCase())
-        );
+        const wanted = String(vehicleName).toLowerCase().trim();
+        const modelName = (m) => String(m.name || m.evegah_model_name || '').toLowerCase().trim();
+        const matched =
+          (vehicle?.modelId != null && models.find((m) => String(m.id) === String(vehicle.modelId))) ||
+          models.find((m) => modelName(m) === wanted) ||
+          models.find((m) => modelName(m) && (wanted.includes(modelName(m)) || modelName(m).includes(wanted)));
         if (matched) {
           setModelDetails(matched);
         }
@@ -1113,8 +1111,10 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
     };
   }, [galleryItems.length]);
 
-  const resolvedVideoUrl = resolveMediaUrl(modelDetails?.video_url || vehicle?.video_url);
-  const videoSource = resolvedVideoUrl ? { uri: resolvedVideoUrl } : STORY_VIDEO;
+  const resolvedVideoUrl = resolveMediaUrl(
+    modelDetails?.video_url || vehicle?.video_url || vehicle?.rawModel?.video_url
+  );
+  const videoSource = resolvedVideoUrl ? { uri: resolvedVideoUrl } : null;
 
   const selectCategory = (idx) => {
     setActiveTab(idx);
@@ -1306,18 +1306,22 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
                 ))}
               </View>
 
-              <Pressable style={styles.storyRingBtn} onPress={() => setStoryOpen(true)}>
-                <View style={styles.storyThumbInner}>
-                  <Image
-                    source={effectiveMediaList[0] || require('../assets/home/slider2_front.png')}
-                    style={styles.storyThumbImg}
-                    contentFit="cover"
-                  />
-                  <View style={styles.storyPlayOverlay}>
-                    <Ionicons name="play" size={16} color="#FFFFFF" />
+              {videoSource ? (
+                <Pressable style={styles.storyRingBtn} onPress={() => setStoryOpen(true)}>
+                  <View style={styles.storyThumbInner}>
+                    <Image
+                      source={effectiveMediaList[0] || require('../assets/home/slider2_front.png')}
+                      style={styles.storyThumbImg}
+                      contentFit="cover"
+                    />
+                    <View style={styles.storyPlayOverlay}>
+                      <Ionicons name="play" size={16} color="#FFFFFF" />
+                    </View>
                   </View>
-                </View>
-              </Pressable>
+                </Pressable>
+              ) : (
+                <View style={styles.storyRingPlaceholder} />
+              )}
             </View>
 
             <ScrollView
@@ -2826,7 +2830,7 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
         statusBarTranslucent
         onRequestClose={() => setStoryOpen(false)}
       >
-        {storyOpen ? <VehicleStoryModal videoSource={videoSource} onClose={() => setStoryOpen(false)} /> : null}
+        {storyOpen && videoSource ? <VehicleStoryModal videoSource={videoSource} onClose={() => setStoryOpen(false)} /> : null}
       </Modal>
     </View>
   );
@@ -3008,6 +3012,9 @@ const styles = StyleSheet.create({
     padding: 2.5,
     backgroundColor: '#FFFFFF',
     marginTop: -28,
+  },
+  storyRingPlaceholder: {
+    width: 60,
   },
   storyThumbInner: {
     flex: 1,
