@@ -44,11 +44,11 @@ function artFor(name) {
 function rideStatus(item) {
   const rawStatus = typeof item === 'object' && item !== null ? (item.status || item.ride_status || '') : item;
   const status = String(rawStatus || '').toLowerCase().trim();
-  const isCompleted = status.includes('complet') || status.includes('end') || status.includes('return') || status.includes('clos');
-  const isCancelled = status.includes('cancel');
+  const isCancelled = status.includes('cancel') || status.includes('reject') || status.includes('refund');
+  const isCompleted = status.includes('complet') || status.includes('ended') || status.includes('return') || status.includes('clos');
 
+  if (isCancelled) return ['cancelled', 'Cancelled'];
   if (isCompleted) return ['completed', 'Completed'];
-  if (isCancelled) return ['completed', 'Cancelled'];
 
   // Only genuinely live / in-progress trips are ONGOING
   const isOngoing =
@@ -74,7 +74,7 @@ function rideStatus(item) {
     status.includes('allocated') ||
     status.includes('booked')
   ) {
-    return ['upcoming', 'Reserved'];
+    return ['upcoming', 'In Process'];
   }
 
   return ['completed', 'Completed'];
@@ -156,18 +156,26 @@ function mapRide(item) {
 
 const FILTERS = [
   { id: 'all', label: 'All Rides', icon: 'layers-outline' },
-  { id: 'ongoing', label: 'Ongoing', icon: 'flash-outline' },
-  { id: 'upcoming', label: 'Upcoming', icon: 'calendar-outline' },
+  { id: 'ongoing', label: 'Active Ride', icon: 'flash-outline' },
+  { id: 'upcoming', label: 'In Process', icon: 'hourglass-outline' },
   { id: 'completed', label: 'Completed', icon: 'checkmark-done-outline' },
+  { id: 'cancelled', label: 'Cancelled', icon: 'close-circle-outline' },
 ];
 
-const STATUS_RANK = { ongoing: 0, upcoming: 1, completed: 2 };
+const DASHBOARD_STATS = [
+  { id: 'ongoing', label: 'Active', glow: '#86EFAC' },
+  { id: 'upcoming', label: 'In Process', glow: '#FDE047' },
+  { id: 'completed', label: 'Completed', glow: '#93C5FD' },
+  { id: 'cancelled', label: 'Cancelled', glow: '#FCA5A5' },
+];
+
+const STATUS_RANK = { ongoing: 0, upcoming: 1, completed: 2, cancelled: 3 };
 
 const DEFAULT_RIDES = [
   {
     id: 'EVG141026',
     status: 'upcoming',
-    statusLabel: 'Upcoming',
+    statusLabel: 'In Process',
     vehicle: 'Evegah Mink',
     line: 'Smooth city miles',
     tint: '#F3E8FF',
@@ -212,20 +220,26 @@ const STATUS_THEME = {
   ongoing: {
     bg: '#ECFDF5',
     border: '#A7F3D0',
-    text: '#059669',
-    dot: '#10B981',
+    text: '#047857',
+    dot: '#16A34A',
   },
   upcoming: {
-    bg: '#F5F3FF',
-    border: '#DDD6FE',
-    text: '#6D28D9',
-    dot: '#7C3AED',
+    bg: '#FEFCE8',
+    border: '#FDE68A',
+    text: '#A16207',
+    dot: '#EAB308',
   },
   completed: {
-    bg: '#F1F5F9',
-    border: '#E2E8F0',
-    text: '#475569',
-    dot: '#64748B',
+    bg: '#EFF6FF',
+    border: '#BFDBFE',
+    text: '#1D4ED8',
+    dot: '#2563EB',
+  },
+  cancelled: {
+    bg: '#FEF2F2',
+    border: '#FECACA',
+    text: '#B91C1C',
+    dot: '#DC2626',
   },
 };
 
@@ -319,7 +333,7 @@ export default function MyRidesScreen({
             return {
               ...ride,
               status: 'upcoming',
-              statusLabel: 'Reserved',
+              statusLabel: 'In Process',
             };
           }
           return ride;
@@ -407,14 +421,13 @@ export default function MyRidesScreen({
   const countFor = (id) =>
     id === 'all' ? rides.length : rides.filter((ride) => ride.status === id).length;
 
-  const activeOrUpcomingCount = useMemo(
-    () => rides.filter((r) => r.status === 'upcoming' || r.status === 'ongoing').length,
-    [rides]
-  );
-  const completedCount = useMemo(
-    () => rides.filter((r) => r.status === 'completed').length,
-    [rides]
-  );
+  const statusCounts = useMemo(() => {
+    const counts = { ongoing: 0, upcoming: 0, completed: 0, cancelled: 0 };
+    rides.forEach((r) => {
+      if (counts[r.status] != null) counts[r.status] += 1;
+    });
+    return counts;
+  }, [rides]);
 
   return (
     <View style={styles.root}>
@@ -468,40 +481,23 @@ export default function MyRidesScreen({
 
           {/* Unified Glass Telemetry Strip */}
           <View style={styles.glassSummaryBar}>
-            <Pressable
-              onPress={() => setFilter('all')}
-              style={styles.glassStatItem}
-            >
-              <Text style={styles.glassStatValue}>{rides.length}</Text>
-              <Text style={styles.glassStatLabel}>Total Bookings</Text>
-            </Pressable>
-
-            <View style={styles.glassStatDivider} />
-
-            <Pressable
-              onPress={() => setFilter('upcoming')}
-              style={styles.glassStatItem}
-            >
-              <View style={styles.glassStatValRow}>
-                <Text style={[styles.glassStatValue, { color: '#DDD6FE' }]}>
-                  {activeOrUpcomingCount}
-                </Text>
-                {activeOrUpcomingCount > 0 && <View style={styles.activePulseDot} />}
-              </View>
-              <Text style={styles.glassStatLabel}>Scheduled</Text>
-            </Pressable>
-
-            <View style={styles.glassStatDivider} />
-
-            <Pressable
-              onPress={() => setFilter('completed')}
-              style={styles.glassStatItem}
-            >
-              <Text style={[styles.glassStatValue, { color: '#A7F3D0' }]}>
-                {completedCount}
-              </Text>
-              <Text style={styles.glassStatLabel}>Completed</Text>
-            </Pressable>
+            {DASHBOARD_STATS.map((stat, idx) => (
+              <React.Fragment key={stat.id}>
+                {idx > 0 ? <View style={styles.glassStatDivider} /> : null}
+                <Pressable
+                  onPress={() => setFilter(stat.id)}
+                  style={styles.glassStatItem}
+                >
+                  <View style={styles.glassStatValRow}>
+                    <View style={[styles.glassStatDot, { backgroundColor: STATUS_THEME[stat.id].dot }]} />
+                    <Text style={[styles.glassStatValue, { color: stat.glow }]}>
+                      {statusCounts[stat.id]}
+                    </Text>
+                  </View>
+                  <Text style={styles.glassStatLabel}>{stat.label}</Text>
+                </Pressable>
+              </React.Fragment>
+            ))}
           </View>
         </LinearGradient>
 
@@ -586,7 +582,7 @@ export default function MyRidesScreen({
                   <Ionicons
                     name={item.icon}
                     size={15}
-                    color={active ? '#FFFFFF' : '#64748B'}
+                    color={active ? '#FFFFFF' : STATUS_THEME[item.id]?.dot || '#64748B'}
                   />
                   <Text
                     style={[
@@ -619,7 +615,9 @@ export default function MyRidesScreen({
           {/* Section Header */}
           <View style={styles.listHeaderRow}>
             <Text style={styles.listSectionTitle}>
-              {filter === 'all' ? 'Recent Activity' : `${filter.charAt(0).toUpperCase() + filter.slice(1)} Rides`}
+              {filter === 'all'
+                ? 'Recent Activity'
+                : `${FILTERS.find((f) => f.id === filter)?.label || 'Filtered'} Rides`}
             </Text>
             {(filter !== 'all' || query.length > 0) && (
               <Pressable onPress={reset} hitSlop={8}>
@@ -1120,14 +1118,13 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: '#FFFFFF',
   },
-  activePulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#A78BFA',
+  glassStatDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   glassStatLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '600',
     color: 'rgba(255, 255, 255, 0.72)',
     marginTop: 2,
