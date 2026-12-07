@@ -435,7 +435,7 @@ export default function RideScreen({
   }, []);
 
   const startCoord = placeFor(trip?.pickupName);
-  const waypoints = buildRouteWaypoints(startCoord);
+  const waypoints = useMemo(() => buildRouteWaypoints(startCoord), [startCoord]);
   const progress = Math.min(0.88, 0.42 + (seconds % 90) * 0.005);
   const segCount = waypoints.length - 1;
   const exactIdx = progress * segCount;
@@ -448,6 +448,10 @@ export default function RideScreen({
     longitude: pA.longitude + (pB.longitude - pA.longitude) * segFrac,
   };
   const activeScooterCoord = liveGpsCoord || position;
+  const activeScooterRef = useRef(activeScooterCoord);
+  useEffect(() => {
+    activeScooterRef.current = activeScooterCoord;
+  });
   const midCalloutCoord = waypoints[2];
 
   // Destination Return Hub & Nearby Battery Swap Stations
@@ -491,8 +495,10 @@ export default function RideScreen({
   const liveMapHtml = useMemo(() => {
     const startLat = startCoord.latitude || 22.3168;
     const startLng = startCoord.longitude || 73.1415;
-    const scooterLat = activeScooterCoord.latitude || startLat;
-    const scooterLng = activeScooterCoord.longitude || startLng;
+    // The live scooter position is pushed via injectJavaScript; seeding the HTML with it
+    // would reload the whole WebView map on every position change.
+    const scooterLat = startLat;
+    const scooterLng = startLng;
     const dropLat = dropStationCoord.latitude || 22.3250;
     const dropLng = dropStationCoord.longitude || 73.1550;
     const pName = JSON.stringify(trip?.pickupName || 'Gotri Hub');
@@ -588,6 +594,8 @@ export default function RideScreen({
     var map;
     var scooterMarker;
     var scooterHalo;
+    var livePath;
+    var dropPoint;
 
     function post(data) {
       if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
@@ -656,8 +664,9 @@ export default function RideScreen({
         }).addTo(map);
 
         // Dynamic route path to return station
+        dropPoint = [dropLat, dropLng];
         var livePts = [[scooterLat, scooterLng], [(scooterLat + dropLat) / 2 + 0.0015, (scooterLng + dropLng) / 2 - 0.0012], [dropLat, dropLng]];
-        L.polyline(livePts, {
+        livePath = L.polyline(livePts, {
           color: '#7C3AED',
           weight: 4,
           dashArray: '6, 6',
@@ -741,6 +750,13 @@ export default function RideScreen({
         var pos = [Number(lat), Number(lng)];
         scooterMarker.setLatLng(pos);
         scooterHalo.setLatLng(pos);
+        if (livePath && dropPoint) {
+          livePath.setLatLngs([
+            pos,
+            [(pos[0] + dropPoint[0]) / 2 + 0.0015, (pos[1] + dropPoint[1]) / 2 - 0.0012],
+            dropPoint
+          ]);
+        }
       }
     };
 
@@ -750,7 +766,7 @@ export default function RideScreen({
   </script>
 </body>
 </html>`;
-  }, [startCoord, activeScooterCoord, dropStationCoord, waypoints, batteryStations, midCalloutCoord, trip]);
+  }, [startCoord, dropStationCoord, waypoints, batteryStations, midCalloutCoord, trip?.pickupName, trip?.dropName]);
 
   // Dynamic scooter position updater on map
   useEffect(() => {
@@ -789,6 +805,12 @@ export default function RideScreen({
       const data = JSON.parse(event.nativeEvent.data);
       if (data.type === 'MAP_READY') {
         setMapReady(true);
+        const { latitude, longitude } = activeScooterRef.current || {};
+        if (latitude && longitude) {
+          webMapRef.current?.injectJavaScript(
+            `if (window.updateScooterPos) { window.updateScooterPos(${latitude}, ${longitude}); } true;`
+          );
+        }
       } else if (data.type === 'MARKER_TAP' && data.message) {
         triggerQuickAction(data.message);
       }
@@ -835,38 +857,51 @@ export default function RideScreen({
     );
   };
 
+  // Latest values for the long-lived poll below, so the interval is not torn down every second.
+  const rideEndStateRef = useRef({});
+  useEffect(() => {
+    rideEndStateRef.current = { seconds, extraFareTotal, bmsSoc, onEnd };
+  });
+
   // Background Active Ride Polling: Detects when station executive/admin closes the ride in the backend
   useEffect(() => {
     let mounted = true;
+    let inFlight = false;
     const pollInterval = setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const stored = await getStoredRider().catch(() => null);
-        const mobile = (stored?.mobile || stored?.phone || trip?.phone || '8128251172').replace(/\D/g, '').slice(-10);
+        const mobile = String(stored?.mobile || stored?.phone || trip?.phone || '').replace(/\D/g, '').slice(-10);
         if (!mobile) return;
 
-        const res = await apiGet(`/reservations/active-ride?mobile=${mobile}`).catch(() => null);
+        const res = await apiGet(`/reservations/active-ride?mobile=${mobile}`, { forceRefresh: true }).catch(() => null);
         if (!mounted) return;
 
         if (res && res.status === 'success') {
           // If backend reports no active ride or status transitioned to completed/ended
           if (!res.has_active_ride || (res.data && ['completed', 'completed ride', 'ended', 'returned'].includes(String(res.data.status).toLowerCase()))) {
             clearInterval(pollInterval);
-            onEnd?.({
-              elapsed: clock(seconds),
-              distance: ((seconds / 3600) * 22).toFixed(1),
-              fare: extraFareTotal,
-              batteryUsedPct: Math.max(4, 100 - bmsSoc),
+            const latest = rideEndStateRef.current;
+            latest.onEnd?.({
+              elapsed: clock(latest.seconds),
+              distance: ((latest.seconds / 3600) * 22).toFixed(1),
+              fare: latest.extraFareTotal,
+              batteryUsedPct: Math.max(4, 100 - latest.bmsSoc),
             });
           }
         }
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        inFlight = false;
+      }
     }, 5000);
 
     return () => {
       mounted = false;
       clearInterval(pollInterval);
     };
-  }, [seconds, extraFareTotal, bmsSoc, onEnd]);
+  }, [trip?.phone]);
 
   // Rental time keeps running while the EV is locked or the app is backgrounded,
   // so elapsed time is always derived from the wall clock, never accumulated.

@@ -303,17 +303,19 @@ export default function App() {
         />
       ) : screen === 'rent' || screen === 'pay' || screen === 'booked' || screen === 'ride' || screen === 'ended' ? (
         <View style={styles.stage}>
-          <RentScreen
-            vehicle={vehicle}
-            selectedZone={selectedZone}
-            onBack={() => setScreen(rentFrom || 'home')}
-            onContinue={(next) => {
-              setTrip(next);
-              setVehicleListFrom('rent');
-              setScreen('vehicleList');
-            }}
-          />
-          {screen === 'pay' || screen === 'booked' || screen === 'ride' || screen === 'ended' ? (
+          {screen === 'ride' || screen === 'ended' ? null : (
+            <RentScreen
+              vehicle={vehicle}
+              selectedZone={selectedZone}
+              onBack={() => setScreen(rentFrom || 'home')}
+              onContinue={(next) => {
+                setTrip(next);
+                setVehicleListFrom('rent');
+                setScreen('vehicleList');
+              }}
+            />
+          )}
+          {screen === 'pay' || screen === 'booked' ? (
             <View style={styles.cover}>
               <PayScreen
                 vehicle={vehicle}
