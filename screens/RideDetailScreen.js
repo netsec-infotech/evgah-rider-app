@@ -66,6 +66,7 @@ export default function RideDetailScreen({ ride, onBack }) {
   const [lifted, setLifted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const glide = useSharedValue(0);
   const btnWidth = useSharedValue(300);
   const fillStyle = useAnimatedStyle(() => ({
@@ -171,12 +172,15 @@ export default function RideDetailScreen({ ride, onBack }) {
           text: 'Yes, Cancel',
           style: 'destructive',
           onPress: async () => {
+            setCancelling(true);
             try {
               const res = await cancelReservation(ride.id);
               Alert.alert('Booking Cancelled', res?.message || 'Your reservation has been cancelled.');
               onBack?.();
             } catch (e) {
               Alert.alert('Notice', e?.message || 'Unable to cancel this reservation right now.');
+            } finally {
+              setCancelling(false);
             }
           },
         },
@@ -213,15 +217,6 @@ export default function RideDetailScreen({ ride, onBack }) {
               <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
             </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              {isUpcoming ? (
-                <Pressable
-                  hitSlop={8}
-                  style={[styles.round, { backgroundColor: 'rgba(239, 68, 68, 0.35)' }]}
-                  onPress={handleCancelReservation}
-                >
-                  <Ionicons name="trash-outline" size={17} color="#FCA5A5" />
-                </Pressable>
-              ) : null}
               <Pressable hitSlop={8} style={styles.round} onPress={downloadInvoice}>
                 <Ionicons name="download-outline" size={18} color="#FFFFFF" />
               </Pressable>
@@ -332,6 +327,16 @@ export default function RideDetailScreen({ ride, onBack }) {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {isUpcoming ? (
+          <Pressable
+            onPress={handleCancelReservation}
+            disabled={cancelling}
+            style={({ pressed }) => [styles.cancelBtn, (pressed || cancelling) && { opacity: 0.7 }]}
+          >
+            <Ionicons name="close-circle-outline" size={17} color="#DC2626" />
+            <Text style={styles.cancelBtnText}>{cancelling ? 'Cancelling…' : 'Cancel Booking'}</Text>
+          </Pressable>
+        ) : null}
         <Pressable onPress={downloadInvoice} disabled={saving}>
           <Animated.View
             style={styles.download}
@@ -653,6 +658,23 @@ const styles = StyleSheet.create({
   downloadText: {
     color: '#FFFFFF',
     fontSize: 16,
+    fontWeight: '800',
+  },
+  cancelBtn: {
+    height: 48,
+    marginBottom: 10,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  cancelBtnText: {
+    color: '#DC2626',
+    fontSize: 15,
     fontWeight: '800',
   },
 });

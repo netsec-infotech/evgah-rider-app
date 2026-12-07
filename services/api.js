@@ -402,6 +402,18 @@ export async function verifyRiderOtp(mobile, otp) {
   }
 }
 
+export async function cancelReservation(reservationId, reason = 'Cancelled by rider from app') {
+  if (!reservationId) throw new Error('Missing booking reference.');
+  const rider = await getStoredRider();
+  return apiPost(`/reservations/${encodeURIComponent(reservationId)}/cancel`, {
+    reservation_id: reservationId,
+    mobile: last10(rider?.mobile || rider?.phone) || undefined,
+    status: 'Cancelled',
+    cancelled_by: 'rider',
+    reason,
+  });
+}
+
 export async function fetchRiderProfile(mobile) {
   return apiGet(`/renters/profile?mobile=${last10(mobile)}`);
 }
