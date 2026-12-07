@@ -82,6 +82,8 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
   const [payuTxnId, setPayuTxnId] = useState(null);
   const [payuLoading, setPayuLoading] = useState(true);
   const payuPollRef = useRef(null);
+  // Poll, WebView message and navigation callbacks can all report the same success.
+  const paymentHandledRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -193,6 +195,8 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
 
   const handlePayuSuccess = (confirmedTxnId, payuId) => {
     if (payuPollRef.current) clearInterval(payuPollRef.current);
+    if (paymentHandledRef.current) return;
+    paymentHandledRef.current = true;
     setPayuModalVisible(false);
     setIsProcessing(false);
     onPay?.({
@@ -212,6 +216,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
 
   const handlePayuFailure = async (errMsg) => {
     if (payuPollRef.current) clearInterval(payuPollRef.current);
+    if (paymentHandledRef.current) return;
 
     // Safeguard: Check authoritative status once more before surfacing failure
     try {
@@ -337,6 +342,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
       const finalTxnId = initRes.data.txnid || initRes.data.tx_id || initRes.data.txn_id;
       const finalCheckoutUrl = initRes.data.checkout_url || `https://evegah.cloud/api/payments/payu/checkout/${finalTxnId}`;
 
+      paymentHandledRef.current = false;
       setPayuTxnId(finalTxnId);
       setPayuCheckoutUrl(finalCheckoutUrl);
       setPayuLoading(true);

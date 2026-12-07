@@ -253,8 +253,15 @@ export default function MyRidesScreen({
     }
     if (!mobile) return;
     try {
-      const body = await apiGet(`/reservations?mobile=${mobile}&limit=50`);
-      let list = body?.data || [];
+      const body = await apiGet(`/reservations?mobile=${mobile}&limit=50`, { forceRefresh: true });
+      const seenBookings = new Set();
+      let list = (body?.data || []).filter((r) => {
+        const key = String(r.transaction_id || r.txnid || r.reservation_id || r.id || '');
+        if (!key) return true;
+        if (seenBookings.has(key)) return false;
+        seenBookings.add(key);
+        return true;
+      });
       // Also check if there is an active ride in /rides/active or /reservations/active-ride
       let activeRideItem = null;
       try {
@@ -275,10 +282,23 @@ export default function MyRidesScreen({
 
       if (activeRideItem) {
         const ar = activeRideItem;
-        const arId = String(ar.reservation_id || ar.id || '');
-        const matchIdx = list.findIndex(
-          (r) => String(r.reservation_id || r.id || '') === arId
+        const arKeys = [ar.reservation_id, ar.booking_id, ar.transaction_id, ar.id]
+          .filter(Boolean)
+          .map(String);
+        const arVehicle = String(ar.vehicle_id || ar.registration_number || ar.vehicle_number || '');
+        let matchIdx = list.findIndex((r) =>
+          [r.reservation_id, r.booking_id, r.transaction_id, r.id]
+            .filter(Boolean)
+            .some((k) => arKeys.includes(String(k)))
         );
+        if (matchIdx < 0) {
+          matchIdx = list.findIndex((r) => {
+            const s = String(r.status || '').toLowerCase();
+            const live = s.includes('active') || s.includes('ongoing') || s.includes('progress') || s.includes('started');
+            const sameVehicle = arVehicle && String(r.vehicle_number || r.vehicle_id || r.registration_number || '') === arVehicle;
+            return live || sameVehicle;
+          });
+        }
         if (matchIdx >= 0) {
           list[matchIdx] = {
             ...list[matchIdx],
