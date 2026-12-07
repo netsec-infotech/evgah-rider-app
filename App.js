@@ -36,6 +36,7 @@ import RideScreen from './screens/RideScreen';
 import EndRideScreen from './screens/EndRideScreen';
 import WalletIntro from './components/WalletIntro';
 import { preserveZoneOnBooking } from './utils/flexiAddressUtils';
+import { clearRideStart, parseRideStart } from './utils/rideClock';
 import {
   apiGet,
   apiPost,
@@ -235,6 +236,15 @@ export default function App() {
 
   
   const openActiveRide = (item) => {
+    const raw = item.raw || item;
+    const toMs = (value) => {
+      const ms = value ? new Date(value).getTime() : NaN;
+      return Number.isFinite(ms) ? ms : null;
+    };
+    const scheduledPickupAt =
+      toMs(raw.pickup_datetime) || toMs(raw.start_datetime) || toMs(raw.rental_start_date);
+    const scheduledDropAt =
+      toMs(raw.drop_datetime) || toMs(raw.end_datetime) || toMs(raw.return_date);
     const activeVehicle = {
       name: item.vehicle || item.vehicle_model || item.evegah_model_name || 'Evegah City',
       code: item.vehicleNumber || item.vehicle_number || item.vehicle_id || 'EV-450X-101',
@@ -247,8 +257,9 @@ export default function App() {
     const activeTrip = {
       pickupName: item.pickup || 'Gotri Zone',
       dropName: item.drop || 'Gotri Zone',
-      pickupAt: Date.now(),
-      dropAt: Date.now() + 24 * 3600 * 1000,
+      pickupAt: scheduledPickupAt || Date.now(),
+      dropAt: scheduledDropAt || (scheduledPickupAt || Date.now()) + 24 * 3600 * 1000,
+      rideStartAt: parseRideStart(raw),
       packageId: item.plan || item.package_type || 'Daily',
       durationText: item.span || '24 hrs',
       battery_id: item.batteryId || item.battery_id,
@@ -393,6 +404,7 @@ export default function App() {
                   );
                 }}
                 onEnd={(summary) => {
+                  clearRideStart(receipt?.bookingId);
                   setRideSummary(summary);
                   setScreen('ended');
                 }}

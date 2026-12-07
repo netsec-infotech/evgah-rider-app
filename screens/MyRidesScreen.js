@@ -151,6 +151,7 @@ function mapRide(item) {
     deposit: Number(rawDep),
     depositBack: String(item.deposit_status || '').toLowerCase().includes('return'),
     method: item.payment_mode || item.payment_method || 'UPI',
+    raw: item,
   };
 }
 
