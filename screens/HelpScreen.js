@@ -18,18 +18,17 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
+import { SUPPORT_EMAIL as EMAIL, SUPPORT_TOLL_FREE, callTollFree } from '../utils/support';
 const SUPPORT_ART = require('../assets/help/support-art.png');
 
 const PURPLE = '#4A168C';
-const PHONE = '1800 889 8791';
-const EMAIL = 'support@evegah.com';
 
 const FAQS = [
   { q: 'How do I unlock a scooter?', a: 'Open Scan and tap the frame, or unlock a scooter next to you from Bluetooth.' },
   { q: 'What if the battery dies mid-ride?', a: 'If the battery drops below 10%, park in a zone and end the ride. You can swap scooters.' },
   { q: 'Where should I park?', a: 'Park in an Evegah zone shown on the map.' },
   { q: 'How do I top up my wallet?', a: 'Open Wallet, add an amount, and pay with UPI or card.' },
-  { q: 'How do I cancel a booking?', a: 'Call or email support. They will help with the booking.' },
+  { q: 'How do I cancel a booking?', a: `Call our toll-free number ${SUPPORT_TOLL_FREE} or email support. They will help with the booking.` },
   { q: 'How can I change my pickup time?', a: 'Set the time on the rent page before you pay. After that, call support.' },
   { q: 'How does the security deposit work?', a: 'The deposit is ₹250 and refundable. Pay it at checkout, or later before pickup.' },
   { q: 'What if the scooter has a problem?', a: 'Park in a zone, end the ride, and call support.' },
@@ -52,7 +51,7 @@ function replyFor(text) {
     return 'Open Wallet, choose an amount, and pay with UPI. The balance is ready for the next ride.';
   }
   if (q.includes('cancel') || q.includes('booking')) {
-    return 'Share the booking id here, or call 1800-889-8791 and the team will close it.';
+    return `Share the booking id here, or call our toll-free number ${SUPPORT_TOLL_FREE} and the team will close it.`;
   }
   if (q.includes('deposit')) {
     return 'The security deposit is ₹250. It is paid at checkout and returned after a clean ride.';
@@ -60,7 +59,7 @@ function replyFor(text) {
   if (q.includes('helmet')) {
     return 'A helmet is included with the ride and shows on your bill.';
   }
-  return 'I can help with unlocking, parking, the wallet, or a booking. You can also call 1800-889-8791';
+  return `I can help with unlocking, parking, the wallet, or a booking. You can also call toll-free ${SUPPORT_TOLL_FREE}`;
 }
 
 export default function HelpScreen({ onBack }) {
@@ -133,19 +132,19 @@ export default function HelpScreen({ onBack }) {
         </Pressable>
 
         <View style={styles.contacts}>
-          <Pressable style={styles.contact} onPress={() => Linking.openURL(`tel:${PHONE}`)}>
+          <Pressable style={styles.contact} onPress={callTollFree}>
             <View style={styles.contactIcon}>
               <Ionicons name="call-outline" size={18} color={PURPLE} />
             </View>
-            <Text style={styles.contactTitle}>Call</Text>
-            <Text style={styles.contactText}>1800-889-8791</Text>
+            <Text style={styles.contactTitle}>Toll-Free</Text>
+            <Text style={styles.contactText}>{SUPPORT_TOLL_FREE}</Text>
           </Pressable>
           <Pressable style={styles.contact} onPress={() => Linking.openURL(`mailto:${EMAIL}`)}>
             <View style={styles.contactIcon}>
               <Ionicons name="mail-outline" size={18} color={PURPLE} />
             </View>
             <Text style={styles.contactTitle}>Email</Text>
-            <Text style={styles.contactText}>support@evegah.com</Text>
+            <Text style={styles.contactText}>{EMAIL}</Text>
           </Pressable>
         </View>
 
@@ -232,7 +231,7 @@ export default function HelpScreen({ onBack }) {
             <Pressable
               hitSlop={10}
               style={styles.chatPhoneBtn}
-              onPress={() => Linking.openURL(`tel:${PHONE}`)}
+              onPress={callTollFree}
             >
               <Ionicons name="call" size={16} color="#FFFFFF" />
             </Pressable>

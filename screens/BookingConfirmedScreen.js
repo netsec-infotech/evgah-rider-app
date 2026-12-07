@@ -16,6 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SUPPORT_TOLL_FREE, callTollFree } from '../utils/support';
 
 const PURPLE = '#4A168C';
 const SERRATED_COUNT = 22;
@@ -340,6 +341,11 @@ export default function BookingConfirmedScreen({ vehicle, trip, receipt, onBack,
                   <Text style={styles.fareKey}>PAID WITH</Text>
                   <Text style={styles.fareVal}>{paidMethodLabel}</Text>
                 </View>
+
+                <Pressable onPress={callTollFree} style={[styles.fareLine, { marginTop: 4 }]}>
+                  <Text style={styles.fareKey}>TOLL-FREE HELPLINE</Text>
+                  <Text style={[styles.fareVal, { color: PURPLE }]}>{SUPPORT_TOLL_FREE}</Text>
+                </Pressable>
               </View>
 
               {/* Barcode & Timestamp Footer inside Receipt */}

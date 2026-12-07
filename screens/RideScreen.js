@@ -33,6 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { apiGet, apiPost, getStoredRider } from '../services/api';
 import { bmsService } from '../services/bmsService';
+import { SUPPORT_TOLL_FREE, SUPPORT_TOLL_FREE_TEL } from '../utils/support';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
@@ -812,7 +813,7 @@ export default function RideScreen({
       [
         {
           text: 'Call Station Support',
-          onPress: () => Linking.openURL('tel:18008898791').catch(() => {}),
+          onPress: () => Linking.openURL(SUPPORT_TOLL_FREE_TEL).catch(() => {}),
         },
         { text: 'Understood', style: 'cancel' },
       ]
@@ -1102,7 +1103,7 @@ export default function RideScreen({
               const invoiceId = receipt?.bookingId || trip?.id || 'EVG';
               Alert.alert(
                 `Active Ride #${invoiceId}`,
-                `Pickup: ${trip?.pickupName || 'Gotri Zone'}\nDrop: ${trip?.dropName || 'Gotri Zone'}\nSupport Helpline: 1800 889 8791`,
+                `Pickup: ${trip?.pickupName || 'Gotri Zone'}\nDrop: ${trip?.dropName || 'Gotri Zone'}\nSupport Helpline: ${SUPPORT_TOLL_FREE}`,
                 [
                   {
                     text: 'View Tax Receipt',
@@ -1144,7 +1145,7 @@ export default function RideScreen({
           <Pressable
             hitSlop={10}
             style={styles.hudSosBtn}
-            onPress={() => Linking.openURL('tel:18008898791')}
+            onPress={() => Linking.openURL(SUPPORT_TOLL_FREE_TEL)}
           >
             <Ionicons name="call" size={15} color="#E11D48" />
             <Text style={styles.hudSosText}>SOS</Text>

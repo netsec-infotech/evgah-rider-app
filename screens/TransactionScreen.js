@@ -15,6 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
+import { SUPPORT_TOLL_FREE } from '../utils/support';
 
 const BRAND_PURPLE = '#240B4C';
 const BRAND_PURPLE_ACCENT = '#5B21B6';
@@ -51,7 +52,7 @@ export default function TransactionScreen({ tx, onBack }) {
   const handleSupport = () => {
     Alert.alert(
       'Help & Support',
-      'Evegah 24/7 Support Hotline: 1800 889 8791\nOur payments team will assist you with any questions.'
+      `Evegah 24/7 Support Hotline: ${SUPPORT_TOLL_FREE}\nOur payments team will assist you with any questions.`
     );
   };
 

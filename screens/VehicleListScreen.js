@@ -15,6 +15,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, resolveMediaUrl } from '../services/api';
+import { SUPPORT_TOLL_FREE_TEL } from '../utils/support';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const PURPLE = '#300D4F';
@@ -976,7 +977,7 @@ export default function VehicleListScreen({
 
       {/* Floating Call Action Button */}
       <Pressable
-        onPress={() => Linking.openURL('tel:18008898791')}
+        onPress={() => Linking.openURL(SUPPORT_TOLL_FREE_TEL)}
         style={[styles.callFab, { bottom: Math.max(insets.bottom, 16) + 16 }]}
       >
         <Ionicons name="call" size={24} color="#FFFFFF" />
