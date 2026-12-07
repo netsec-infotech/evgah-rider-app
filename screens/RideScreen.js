@@ -33,6 +33,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { apiGet, apiPost, getStoredRider } from '../services/api';
 import { bmsService } from '../services/bmsService';
+import { resolveRideStartMs } from '../utils/rideClock';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
@@ -178,6 +179,16 @@ export default function RideScreen({
       if (payuPollRef.current) clearInterval(payuPollRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    resolveRideStartMs(receipt?.bookingId, trip?.rideStartAt, trip?.pickupAt).then((startMs) => {
+      if (mounted) setSeconds(Math.max(1, Math.floor((Date.now() - startMs) / 1000)));
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [receipt?.bookingId, trip?.rideStartAt, trip?.pickupAt]);
 
   // Fetch live backend zone packages strictly for the rider's active scooter model
   useEffect(() => {
