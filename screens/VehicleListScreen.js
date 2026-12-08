@@ -907,7 +907,7 @@ export default function VehicleListScreen({
                   </View>
 
                   <View style={styles.pillsRow}>
-                    {[item.km, item.fuel, item.transmission, item.rto].map((pill) => (
+                    {[item.km, item.fuel, item.rto].map((pill) => (
                       <View key={pill} style={styles.specPill}>
                         <Text style={styles.specPillText}>{pill}</Text>
                       </View>

@@ -292,7 +292,7 @@ const EXTRA = {
     price: '₹229/day',
     monthly: '₹1,499/month',
     
-    variant: 'URBAN 2.5 SMART AUTOMATIC',
+    variant: 'URBAN 2.5 SMART',
     battery: '2.3 kWh',
     motor: '2500 W',
     charge: '4–5 hours',
@@ -370,7 +370,6 @@ const EXTRA = {
 
 const GALLERY_TABS = [
   { key: 'Exterior', label: 'Exterior', scale: 1, rotate: '0deg' },
-  { key: 'Interior', label: 'Interior', scale: 1.25, rotate: '-4deg' },
   { key: 'Features', label: 'Features', scale: 1.2, rotate: '3deg' },
   { key: 'Highlights', label: 'Highlights', scale: 1.05, rotate: '0deg', badge: true },
 ];
@@ -383,7 +382,7 @@ const SECTION_TABS = [
   { key: 'more', label: 'More rides' },
 ];
 
-const BENTO_CATEGORIES = ['Exterior', 'Interior', 'Features'];
+const BENTO_CATEGORIES = ['Exterior', 'Features'];
 
 const BENTO_VIEWS = {
   Exterior: {
@@ -391,12 +390,6 @@ const BENTO_VIEWS = {
     bottomLeftTop: { label: 'Front', scale: 1.18, rotate: '-3deg' },
     bottomLeftBottom: { label: 'Right Side View', scale: 0.96, rotate: '2deg' },
     bottomRight: { label: 'Right Back Diagonal', scale: 1.26, rotate: '5deg' },
-  },
-  Interior: {
-    top: { label: 'Top-Down Cockpit View', scale: 1.05, rotate: '0deg', useTop: true },
-    bottomLeftTop: { label: 'Handlebar Controls', scale: 1.4, rotate: '4deg' },
-    bottomLeftBottom: { label: 'Ergonomic Seat', scale: 1.15, rotate: '-4deg' },
-    bottomRight: { label: 'Deck & Storage', scale: 1.28, rotate: '3deg' },
   },
   Features: {
     top: { label: 'Smart LED Headlamp', scale: 1.25, rotate: '2deg' },
@@ -1381,8 +1374,6 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
               <Text style={styles.breadcrumbItem}>{vehicle?.range || '70-90 km'}</Text>
               <Text style={styles.breadcrumbSep}>|</Text>
               <Text style={styles.breadcrumbItem}>Electric</Text>
-              <Text style={styles.breadcrumbSep}>|</Text>
-              <Text style={styles.breadcrumbItem}>Automatic</Text>
               <Text style={styles.breadcrumbSep}>|</Text>
               <Text style={styles.breadcrumbItem}>GJ06</Text>
             </View>
