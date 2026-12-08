@@ -17,6 +17,7 @@ import { openPrivacyPolicy } from '../utils/legal';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
+import { SUPPORT_MOBILE, SUPPORT_TOLL_FREE, callSupportMobile, callTollFree } from '../utils/support';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -28,10 +29,6 @@ const ABOUT_HERO_IMAGE = require('../assets/about/about-hero-banner.png');
 
 export default function AboutScreen({ onBack, onExplore }) {
   const insets = useSafeAreaInsets();
-
-  const handleCallSupport = () => {
-    Linking.openURL('tel:7277277275').catch(() => {});
-  };
 
   const handleOpenPrivacy = () => {
     openPrivacyPolicy();
@@ -221,12 +218,21 @@ export default function AboutScreen({ onBack, onExplore }) {
 
         {/* 8. Help / Call Support */}
         <Pressable
-          onPress={handleCallSupport}
+          onPress={callTollFree}
           style={({ pressed }) => [styles.supportLinkRow, pressed && { opacity: 0.75 }]}
         >
           <Ionicons name="call-outline" size={16} color={PURPLE_MAIN} />
           <Text style={styles.supportLinkText}>
-            Need Help? Call 24×7 Support (7277277275)
+            Toll-Free 24×7 Support: {SUPPORT_TOLL_FREE}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={callSupportMobile}
+          style={({ pressed }) => [styles.supportLinkRow, pressed && { opacity: 0.75 }]}
+        >
+          <Ionicons name="phone-portrait-outline" size={16} color={PURPLE_MAIN} />
+          <Text style={styles.supportLinkText}>
+            Mobile Support: {SUPPORT_MOBILE}
           </Text>
         </Pressable>
 

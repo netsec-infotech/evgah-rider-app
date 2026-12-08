@@ -10,6 +10,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, apiPost, getStoredRider, setStoredRider, last10 } from '../services/api';
+import { SUPPORT_TOLL_FREE, callTollFree } from '../utils/support';
 
 const PURPLE = '#4A168C';
 const INDIGO = '#3D2CE0';
@@ -216,6 +217,13 @@ export default function ProfileScreen({
           icon: 'chatbubble-ellipses-outline',
           title: 'Ride help & support',
           onPress: onHelp,
+        },
+        {
+          id: 'toll-free',
+          icon: 'call-outline',
+          title: 'Toll-free helpline',
+          badge: SUPPORT_TOLL_FREE,
+          onPress: callTollFree,
         },
       ],
     },

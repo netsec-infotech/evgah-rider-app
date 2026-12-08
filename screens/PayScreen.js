@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiGet, apiPost } from '../services/api';
 import { WebView } from 'react-native-webview';
+import { SUPPORT_TOLL_FREE, SUPPORT_TOLL_FREE_TEL } from '../utils/support';
 
 const BRAND_PURPLE = '#4A168C';
 const BRAND_PURPLE_DARK = '#250952';
@@ -389,12 +390,12 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
           onPress={() => {
             Alert.alert(
               'Evegah 24/7 Concierge',
-              'Need assistance with your EV booking?\nCall our support line at 1800 889 8791',
+              `Need assistance with your EV booking?\nCall our support line at ${SUPPORT_TOLL_FREE}`,
               [
                 { text: 'Cancel', style: 'cancel' },
                 {
                   text: 'Call Now',
-                  onPress: () => Linking.openURL('tel:18008898791').catch(() => {}),
+                  onPress: () => Linking.openURL(SUPPORT_TOLL_FREE_TEL).catch(() => {}),
                 },
               ]
             );

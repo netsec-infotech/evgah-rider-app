@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { cleanAddressText } from '../utils/flexiAddressUtils';
 import { apiGet, resolveMediaUrl } from '../services/api';
+import { SUPPORT_TOLL_FREE_TEL } from '../utils/support';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const PRIMARY_BLUE = '#3729E8';
@@ -2104,7 +2105,7 @@ export default function VehicleDetailsScreen({ vehicle, trip, selectedZone, onBa
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <Pressable
           style={styles.callSquareBtn}
-          onPress={() => Linking.openURL('tel:18008898791')}
+          onPress={() => Linking.openURL(SUPPORT_TOLL_FREE_TEL)}
         >
           <Ionicons name="call" size={20} color={PRIMARY_BLUE} />
         </Pressable>
