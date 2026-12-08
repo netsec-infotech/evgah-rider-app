@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import LoginScreen from './screens/LoginScreen';
@@ -56,6 +56,7 @@ export default function App() {
   const [screen, setScreen] = useState('splash');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [pendingBooking, setPendingBooking] = useState(null);
+  const postedBookingsRef = useRef(new Set());
   const [loginReturnTo, setLoginReturnTo] = useState('home');
   const [phone, setPhone] = useState('');
   const [locationOpen, setLocationOpen] = useState(false);
@@ -311,18 +312,32 @@ export default function App() {
                 onBack={() => setScreen(payBackTo)}
                 onPay={async (next) => {
                   const bookingId = next.txnid || `EVG${Date.now().toString().slice(-8)}`;
+                  if (postedBookingsRef.current.has(bookingId)) return;
+                  postedBookingsRef.current.add(bookingId);
                   const receiptData = { ...next, bookingId };
                   setReceipt(receiptData);
                   setScreen('booked');
 
                   // Post reservation asynchronously to PostgreSQL backend
                   try {
-                    const pDateStr = trip?.pickupDate ? new Date(trip.pickupDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-                    const dDateStr = trip?.dropDate ? new Date(trip.dropDate).toISOString().slice(0, 10) : pDateStr;
-                    const pTimeStr = trip?.pickupTime || new Date().toTimeString().slice(0, 8);
-                    const dTimeStr = trip?.dropTime || '08:00 PM';
-                    const pAtIso = trip?.pickupAt ? new Date(trip.pickupAt).toISOString() : `${pDateStr} ${pTimeStr}`;
-                    const dAtIso = trip?.dropAt ? new Date(trip.dropAt).toISOString() : `${dDateStr} ${dTimeStr}`;
+                    const pad = (n) => String(n).padStart(2, '0');
+                    const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                    const localTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+                    const toDate = (v) => {
+                      const d = v ? new Date(v) : null;
+                      return d && !Number.isNaN(d.getTime()) ? d : null;
+                    };
+                    const pickupAt = toDate(trip?.pickupAt) || toDate(trip?.pickupDate) || new Date();
+                    const dropAt = toDate(trip?.dropAt) || toDate(trip?.dropDate) || new Date(pickupAt.getTime() + 24 * 3600 * 1000);
+                    const pDateStr = localDate(pickupAt);
+                    const dDateStr = localDate(dropAt);
+                    const pTimeStr = localTime(pickupAt);
+                    const dTimeStr = localTime(dropAt);
+                    const pAtIso = pickupAt.toISOString();
+                    const dAtIso = dropAt.toISOString();
+                    const flexiOn = Boolean(trip?.flexiEnabled ?? vehicle?.flexiEnabled);
+                    const flexiPickup = flexiOn ? (trip?.flexiPickupAddress || vehicle?.flexiPickupAddress || '') : '';
+                    const flexiDrop = flexiOn ? (trip?.flexiDropAddress || vehicle?.flexiDropAddress || flexiPickup) : '';
 
                     await apiPost('/reservations', {
                       customer_name: profile.name || 'Evegah Rider',
@@ -349,6 +364,9 @@ export default function App() {
                       transaction_id: next.txnid || next.payu_id || null,
                       pickup_zone: trip?.pickupName || selectedZone?.name || 'Gotri Zone',
                       drop_zone: trip?.dropName || selectedZone?.name || 'Gotri Zone',
+                      flexi_enabled: flexiOn,
+                      pickup_address: flexiPickup || null,
+                      drop_address: flexiDrop || null,
                       coupon_code: next.appliedCode || null,
                       discount: next.discount || 0,
                       delivery_charge: next.flexiDeliveryCharge || 0,
@@ -453,10 +471,24 @@ export default function App() {
             if (flexiData && typeof flexiData === 'object') {
               nextVehicle = { ...(vehicle || {}), ...flexiData };
               setVehicle(nextVehicle);
-              if (flexiData.flexiPickupAddress || flexiData.flexiDropAddress || flexiData.flexiEnabled) {
-                nextTrip = preserveZoneOnBooking(trip, selectedZone, flexiData);
-                setTrip(nextTrip);
-              }
+              nextTrip = flexiData.flexiEnabled
+                ? preserveZoneOnBooking(trip, selectedZone, flexiData)
+                : trip && {
+                    ...trip,
+                    flexiEnabled: false,
+                    deliveryAnywhere: false,
+                    flexiPickupAddress: '',
+                    flexiDropAddress: '',
+                    deliveryAddress: '',
+                    returnAddress: '',
+                    pickupKm: 0,
+                    dropKm: 0,
+                    pickupDeliveryCharge: 0,
+                    dropDeliveryCharge: 0,
+                    flexiDeliveryCharge: 0,
+                    totalDeliveryKm: 0,
+                  };
+              setTrip(nextTrip);
             }
             if (!isLoggedIn) {
               setPendingBooking({
