@@ -30,6 +30,9 @@ const IMAGES = {
 };
 
 const CITY_SCOOTER_HERO = require('../assets/home/vehicle-city.png');
+const MINK_ART = require('../assets/home/vehicle-mink.png');
+const PURPLE = '#4A168C';
+const PAGE = '#F7F7F8';
 const EMPTY_ART = require('../assets/home/no-bookings.png');
 
 function artFor(name) {
@@ -44,11 +47,11 @@ function artFor(name) {
 function rideStatus(item) {
   const rawStatus = typeof item === 'object' && item !== null ? (item.status || item.ride_status || '') : item;
   const status = String(rawStatus || '').toLowerCase().trim();
-  const isCompleted = status.includes('complet') || status.includes('end') || status.includes('return') || status.includes('clos');
-  const isCancelled = status.includes('cancel');
+  const isCancelled = status.includes('cancel') || status.includes('reject') || status.includes('refund');
+  const isCompleted = status.includes('complet') || status.includes('ended') || status.includes('return') || status.includes('clos');
 
+  if (isCancelled) return ['cancelled', 'Cancelled'];
   if (isCompleted) return ['completed', 'Completed'];
-  if (isCancelled) return ['completed', 'Cancelled'];
 
   // Only genuinely live / in-progress trips are ONGOING
   const isOngoing =
@@ -74,7 +77,7 @@ function rideStatus(item) {
     status.includes('allocated') ||
     status.includes('booked')
   ) {
-    return ['upcoming', 'Reserved'];
+    return ['upcoming', 'In Process'];
   }
 
   return ['completed', 'Completed'];
@@ -156,18 +159,26 @@ function mapRide(item) {
 
 const FILTERS = [
   { id: 'all', label: 'All Rides', icon: 'layers-outline' },
-  { id: 'ongoing', label: 'Ongoing', icon: 'flash-outline' },
-  { id: 'upcoming', label: 'Upcoming', icon: 'calendar-outline' },
+  { id: 'ongoing', label: 'Active Ride', icon: 'flash-outline' },
+  { id: 'upcoming', label: 'In Process', icon: 'hourglass-outline' },
   { id: 'completed', label: 'Completed', icon: 'checkmark-done-outline' },
+  { id: 'cancelled', label: 'Cancelled', icon: 'close-circle-outline' },
 ];
 
-const STATUS_RANK = { ongoing: 0, upcoming: 1, completed: 2 };
+const DASHBOARD_STATS = [
+  { id: 'ongoing', label: 'Active', glow: '#86EFAC' },
+  { id: 'upcoming', label: 'In Process', glow: '#FDE047' },
+  { id: 'completed', label: 'Completed', glow: '#93C5FD' },
+  { id: 'cancelled', label: 'Cancelled', glow: '#FCA5A5' },
+];
+
+const STATUS_RANK = { ongoing: 0, upcoming: 1, completed: 2, cancelled: 3 };
 
 const DEFAULT_RIDES = [
   {
     id: 'EVG141026',
     status: 'upcoming',
-    statusLabel: 'Upcoming',
+    statusLabel: 'In Process',
     vehicle: 'Evegah Mink',
     line: 'Smooth city miles',
     tint: '#F3E8FF',
@@ -212,20 +223,26 @@ const STATUS_THEME = {
   ongoing: {
     bg: '#ECFDF5',
     border: '#A7F3D0',
-    text: '#059669',
-    dot: '#10B981',
+    text: '#047857',
+    dot: '#16A34A',
   },
   upcoming: {
-    bg: '#F5F3FF',
-    border: '#DDD6FE',
-    text: '#6D28D9',
-    dot: '#7C3AED',
+    bg: '#FEFCE8',
+    border: '#FDE68A',
+    text: '#A16207',
+    dot: '#EAB308',
   },
   completed: {
-    bg: '#F1F5F9',
-    border: '#E2E8F0',
-    text: '#475569',
-    dot: '#64748B',
+    bg: '#EFF6FF',
+    border: '#BFDBFE',
+    text: '#1D4ED8',
+    dot: '#2563EB',
+  },
+  cancelled: {
+    bg: '#FEF2F2',
+    border: '#FECACA',
+    text: '#B91C1C',
+    dot: '#DC2626',
   },
 };
 
@@ -319,7 +336,7 @@ export default function MyRidesScreen({
             return {
               ...ride,
               status: 'upcoming',
-              statusLabel: 'Reserved',
+              statusLabel: 'In Process',
             };
           }
           return ride;
@@ -407,106 +424,95 @@ export default function MyRidesScreen({
   const countFor = (id) =>
     id === 'all' ? rides.length : rides.filter((ride) => ride.status === id).length;
 
-  const activeOrUpcomingCount = useMemo(
-    () => rides.filter((r) => r.status === 'upcoming' || r.status === 'ongoing').length,
-    [rides]
-  );
-  const completedCount = useMemo(
-    () => rides.filter((r) => r.status === 'completed').length,
-    [rides]
-  );
+  const statusCounts = useMemo(() => {
+    const counts = { ongoing: 0, upcoming: 0, completed: 0, cancelled: 0 };
+    rides.forEach((r) => {
+      if (counts[r.status] != null) counts[r.status] += 1;
+    });
+    return counts;
+  }, [rides]);
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
 
-      {/* Pinned Hero Header Banner & Search/Filter Bar */}
-      <View style={styles.fixedHeaderArea}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#FFFFFF"
+            colors={['#7C3AED', '#3B0764']}
+          />
+        }
+      >
         <LinearGradient
-          colors={['#120529', '#250952', '#3B0F7A']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.heroHeader, { paddingTop: insets.top + 10 }]}
+          colors={['#3B0764', '#5B21B6', '#7C3AED', '#E9D5FF', PAGE]}
+          locations={[0, 0.28, 0.48, 0.72, 1]}
+          style={[styles.hero, { paddingTop: insets.top + 4 }]}
         >
-          {/* Ambient Background Glows */}
-          <View style={styles.glowOrbTop} pointerEvents="none" />
-          <View style={styles.glowOrbRight} pointerEvents="none" />
-
-          {/* Top Bar */}
-          <View style={styles.topHeaderRow}>
-            <View style={styles.kickerPill}>
-              <View style={styles.kickerLiveDot} />
-              <Text style={styles.topKicker}>EVEGAH Rides</Text>
-            </View>
-            {visible.length > 0 && (
+          <View style={styles.topBar}>
+            <Pressable hitSlop={8} style={styles.round} onPress={onOpenHome}>
+              <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
+            </Pressable>
+            {visible.length > 0 ? (
               <Pressable
-                hitSlop={10}
+                hitSlop={8}
+                style={styles.latestBtn}
                 onPress={() => onOpenRide?.(visible[0])}
-                style={styles.latestQuickBtn}
               >
-                <Text style={styles.latestQuickText}>Latest Ride</Text>
-                <Ionicons name="arrow-up-right-box-outline" size={14} color="#E9D5FF" />
+                <Ionicons name="time-outline" size={14} color="#FFFFFF" />
+                <Text style={styles.latestText}>Latest Ride</Text>
               </Pressable>
-            )}
+            ) : null}
           </View>
 
-          {/* Hero Content + Scooter Artwork */}
-          <View style={styles.heroMainRow}>
-            <View style={styles.heroTextCol}>
-              <Text style={styles.heroTitle}>Every ride,in {'\n'}one place.</Text>
-              <Text style={styles.heroSubtitle}>
-                Track routes, battery stats, invoices & security deposits.
-              </Text>
+          <View style={styles.heroRow}>
+            <View style={styles.heroCopy}>
+              <Text style={styles.kicker}>EVEGAH RIDES</Text>
+              <Text style={styles.title}>Every ride,{'\n'}in one place</Text>
+              <Text style={styles.heroSub}>Track routes, invoices and{'\n'}security deposits.</Text>
             </View>
-
-            <Image
-              source={CITY_SCOOTER_HERO}
-              style={styles.heroScooter}
-              contentFit="contain"
-            />
+            <Image source={CITY_SCOOTER_HERO} style={styles.heroArt} contentFit="contain" pointerEvents="none" />
           </View>
 
-          {/* Unified Glass Telemetry Strip */}
-          <View style={styles.glassSummaryBar}>
-            <Pressable
-              onPress={() => setFilter('all')}
-              style={styles.glassStatItem}
-            >
-              <Text style={styles.glassStatValue}>{rides.length}</Text>
-              <Text style={styles.glassStatLabel}>Total Bookings</Text>
-            </Pressable>
-
-            <View style={styles.glassStatDivider} />
-
-            <Pressable
-              onPress={() => setFilter('upcoming')}
-              style={styles.glassStatItem}
-            >
-              <View style={styles.glassStatValRow}>
-                <Text style={[styles.glassStatValue, { color: '#DDD6FE' }]}>
-                  {activeOrUpcomingCount}
-                </Text>
-                {activeOrUpcomingCount > 0 && <View style={styles.activePulseDot} />}
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryTop}>
+              <View style={styles.summaryCopy}>
+                <Text style={styles.summaryLabel}>Total bookings</Text>
+                <Text style={styles.summaryValue}>{rides.length}</Text>
+                <Pressable onPress={onOpenHome} style={styles.bookFace}>
+                  <Ionicons name="add" size={14} color="#FFFFFF" />
+                  <Text style={styles.bookText}>Book a ride</Text>
+                </Pressable>
               </View>
-              <Text style={styles.glassStatLabel}>Scheduled</Text>
-            </Pressable>
-
-            <View style={styles.glassStatDivider} />
-
-            <Pressable
-              onPress={() => setFilter('completed')}
-              style={styles.glassStatItem}
-            >
-              <Text style={[styles.glassStatValue, { color: '#A7F3D0' }]}>
-                {completedCount}
-              </Text>
-              <Text style={styles.glassStatLabel}>Completed</Text>
-            </Pressable>
+              <Image source={MINK_ART} style={styles.summaryArt} contentFit="contain" />
+            </View>
+            <View style={styles.summaryRule} />
+            <View style={styles.statsBar}>
+              {DASHBOARD_STATS.map((stat, idx) => (
+                <React.Fragment key={stat.id}>
+                  {idx > 0 ? <View style={styles.statRule} /> : null}
+                  <Pressable onPress={() => setFilter(stat.id)} style={styles.statCol}>
+                    <View style={[styles.statIcon, { backgroundColor: STATUS_THEME[stat.id].bg }]}>
+                      <View style={[styles.statDot, { backgroundColor: STATUS_THEME[stat.id].dot }]} />
+                    </View>
+                    <Text style={[styles.statValue, { color: STATUS_THEME[stat.id].text }]}>
+                      {statusCounts[stat.id]}
+                    </Text>
+                    <Text style={styles.statLabel}>{stat.label}</Text>
+                  </Pressable>
+                </React.Fragment>
+              ))}
+            </View>
           </View>
         </LinearGradient>
 
-        {/* Floating Search Bar + Custom Filter Button */}
-        <View style={styles.floatingSearchWrap}>
+        <View style={styles.searchWrap}>
           <View style={styles.searchRow}>
             <View style={styles.searchBar}>
               <Ionicons name="search" size={19} color="#64748B" />
@@ -528,7 +534,6 @@ export default function MyRidesScreen({
               )}
             </View>
 
-            {/* Filter & Sort Button Beside Search Bar */}
             <Pressable
               style={[
                 styles.filterBtn,
@@ -549,24 +554,7 @@ export default function MyRidesScreen({
             </Pressable>
           </View>
         </View>
-      </View>
 
-      {/* Scrollable Rides List - Pull to refresh happens directly below the fixed search bar */}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: 8 }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={BRAND_VIOLET}
-            colors={[BRAND_VIOLET, BRAND_PURPLE]}
-            progressBackgroundColor="#FFFFFF"
-          />
-        }
-      >
         <View style={styles.bodyContainer}>
           {/* Filter Segmented Pills */}
           <ScrollView
@@ -586,7 +574,7 @@ export default function MyRidesScreen({
                   <Ionicons
                     name={item.icon}
                     size={15}
-                    color={active ? '#FFFFFF' : '#64748B'}
+                    color={active ? '#FFFFFF' : STATUS_THEME[item.id]?.dot || '#64748B'}
                   />
                   <Text
                     style={[
@@ -619,7 +607,9 @@ export default function MyRidesScreen({
           {/* Section Header */}
           <View style={styles.listHeaderRow}>
             <Text style={styles.listSectionTitle}>
-              {filter === 'all' ? 'Recent Activity' : `${filter.charAt(0).toUpperCase() + filter.slice(1)} Rides`}
+              {filter === 'all'
+                ? 'Recent Activity'
+                : `${FILTERS.find((f) => f.id === filter)?.label || 'Filtered'} Rides`}
             </Text>
             {(filter !== 'all' || query.length > 0) && (
               <Pressable onPress={reset} hitSlop={8}>
@@ -936,40 +926,30 @@ export default function MyRidesScreen({
         </View>
       </Modal>
 
-      {/* Modern Docked Bottom Navigation */}
-      <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <View style={styles.tabBar}>
-          <Pressable style={styles.tabItem} onPress={onOpenHome}>
-            <Ionicons name="home-outline" size={21} color="#94A3B8" />
-            <Text style={styles.tabLabel}>Home</Text>
-          </Pressable>
-
-          <Pressable style={styles.tabItem}>
-            <View style={styles.activeTabIndicator} />
-            <Ionicons name="bicycle" size={22} color={BRAND_PURPLE_ACCENT} />
-            <Text style={[styles.tabLabel, styles.tabLabelActive]}>My Rides</Text>
-          </Pressable>
-
-          <Pressable style={styles.scanTabItem} onPress={onOpenScan}>
-            <LinearGradient
-              colors={['#6D28D9', '#4C1D95']}
-              style={styles.scanFloatingBtn}
-            >
-              <Ionicons name="qr-code-outline" size={24} color="#FFFFFF" />
-            </LinearGradient>
-            <Text style={styles.scanTabLabel}>Scan</Text>
-          </Pressable>
-
-          <Pressable style={styles.tabItem} onPress={onOpenWallet}>
-            <Ionicons name="wallet-outline" size={21} color="#94A3B8" />
-            <Text style={styles.tabLabel}>Wallet</Text>
-          </Pressable>
-
-          <Pressable style={styles.tabItem} onPress={onOpenProfile}>
-            <Ionicons name="person-outline" size={21} color="#94A3B8" />
-            <Text style={styles.tabLabel}>Profile</Text>
-          </Pressable>
-        </View>
+      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        <Pressable style={styles.tab} onPress={onOpenHome}>
+          <Ionicons name="home-outline" size={22} color="#8A8A8A" />
+          <Text style={styles.tabLabel}>Home</Text>
+        </Pressable>
+        <Pressable style={styles.tab}>
+          <Ionicons name="bicycle" size={22} color={PURPLE} />
+          <Text style={[styles.tabLabel, styles.tabLabelActive]}>My Rides</Text>
+        </Pressable>
+        <Pressable style={styles.tab} onPress={onOpenScan}>
+          <View style={styles.scanButton}>
+            <Ionicons name="scan-outline" size={26} color="#FFFFFF" />
+            <Ionicons name="qr-code" size={12} color="#FFFFFF" style={styles.scanQr} />
+          </View>
+          <Text style={styles.tabLabel}>Scan</Text>
+        </Pressable>
+        <Pressable style={styles.tab} onPress={onOpenWallet}>
+          <Ionicons name="wallet-outline" size={22} color="#8A8A8A" />
+          <Text style={styles.tabLabel}>Wallet</Text>
+        </Pressable>
+        <Pressable style={styles.tab} onPress={onOpenProfile}>
+          <Ionicons name="person-outline" size={22} color="#8A8A8A" />
+          <Text style={styles.tabLabel}>Profile</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -978,178 +958,229 @@ export default function MyRidesScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F4F6FB',
+    backgroundColor: PAGE,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 115,
+    paddingBottom: 24,
   },
-
-  topOverscrollAnchor: {
-    position: 'absolute',
-    top: -600,
-    left: 0,
-    right: 0,
-    height: 600,
-    backgroundColor: '#120529',
-  },
-
-  /* Hero Header */
-  heroHeader: {
-    paddingHorizontal: 20,
-    paddingBottom: 42,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+  hero: {
+    paddingHorizontal: 16,
+    paddingBottom: 2,
     overflow: 'hidden',
-    position: 'relative',
   },
-  glowOrbTop: {
-    position: 'absolute',
-    top: -70,
-    left: -40,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(139, 92, 246, 0.18)',
-  },
-  glowOrbRight: {
-    position: 'absolute',
-    bottom: -30,
-    right: -40,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: 'rgba(168, 85, 247, 0.22)',
-  },
-  topHeaderRow: {
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    minHeight: 34,
   },
-  kickerPill: {
+  round: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  latestBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
-  kickerLiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#34D399',
-    marginRight: 6,
+  latestText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
-  topKicker: {
-    fontSize: 10.5,
+  heroRow: {
+    marginTop: 6,
+    paddingRight: 96,
+    justifyContent: 'center',
+  },
+  heroCopy: {
+    flex: 1,
+    zIndex: 1,
+  },
+  kicker: {
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 11,
     fontWeight: '800',
-    color: '#F3E8FF',
     letterSpacing: 1.1,
   },
-  latestQuickBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  latestQuickText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#E9D5FF',
-  },
-  heroMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  heroTextCol: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: '900',
+  title: {
+    marginTop: 3,
     color: '#FFFFFF',
-    letterSpacing: -0.5,
-    lineHeight: 34,
+    fontSize: 23,
+    lineHeight: 27,
+    fontWeight: '800',
+    letterSpacing: -0.4,
   },
-  heroSubtitle: {
+  heroSub: {
+    marginTop: 5,
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 12,
+    lineHeight: 15,
+  },
+  heroArt: {
+    position: 'absolute',
+    right: -6,
+    bottom: -20,
+    width: 112,
+    height: 96,
+    opacity: 0.6,
+    zIndex: 1,
+  },
+  summaryCard: {
     marginTop: 8,
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.74)',
-    lineHeight: 19,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingTop: 10,
+    overflow: 'hidden',
+    zIndex: 2,
   },
-  heroScooter: {
-    width: 142,
-    height: 138,
-    marginRight: -10,
+  summaryTop: {
+    paddingLeft: 14,
+    paddingRight: 100,
+    minHeight: 82,
+    justifyContent: 'center',
   },
-
-  /* Glass Summary Telemetry Bar */
-  glassSummaryBar: {
+  summaryCopy: {
+    flex: 1,
+  },
+  summaryLabel: {
+    color: '#8A8496',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  summaryValue: {
+    color: '#1C1430',
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  bookFace: {
+    marginTop: 7,
+    alignSelf: 'flex-start',
+    height: 30,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    backgroundColor: '#6D28D9',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.11)',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    paddingVertical: 13,
-    paddingHorizontal: 8,
+    gap: 4,
   },
-  glassStatItem: {
+  bookText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  summaryArt: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 120,
+    height: 82,
+    opacity: 0.85,
+  },
+  summaryRule: {
+    marginTop: 6,
+    height: 1,
+    backgroundColor: '#F1EEF6',
+  },
+  statsBar: {
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statCol: {
     flex: 1,
     alignItems: 'center',
+    gap: 2,
   },
-  glassStatValRow: {
-    flexDirection: 'row',
+  statIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
+    marginBottom: 2,
   },
-  glassStatValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#FFFFFF',
+  statDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  activePulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#A78BFA',
+  statValue: {
+    fontSize: 13,
+    fontWeight: '800',
   },
-  glassStatLabel: {
-    fontSize: 11.5,
+  statLabel: {
+    color: '#8A8496',
+    fontSize: 11,
     fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.72)',
-    marginTop: 2,
+    textAlign: 'center',
+    lineHeight: 12,
   },
-  glassStatDivider: {
+  statRule: {
     width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    height: 22,
+    backgroundColor: '#EDE9FE',
   },
-
-  /* Pinned Fixed Header Area */
-  fixedHeaderArea: {
-    zIndex: 20,
-    backgroundColor: '#F8FAFC',
-  },
-
-  /* Floating Search Bar + Filter Button */
-  floatingSearchWrap: {
+  searchWrap: {
     paddingHorizontal: 16,
-    marginTop: -24,
-    zIndex: 20,
+    marginTop: 14,
   },
+  tabBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F0',
+    paddingTop: 8,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+  },
+  tabLabel: {
+    fontSize: 11,
+    color: '#8A8A8A',
+    fontWeight: '500',
+  },
+  tabLabelActive: {
+    color: PURPLE,
+    fontWeight: '700',
+  },
+  scanButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: PURPLE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -16,
+    shadowColor: PURPLE,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  scanQr: {
+    position: 'absolute',
+    top: 15,
+    left: 15,
+  },
+
+  /* Search Bar + Filter Button */
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1796,78 +1827,6 @@ const styles = StyleSheet.create({
   },
 
   /* Bottom Navigation Dock */
-  tabBarWrap: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 0,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 26,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-    position: 'relative',
-  },
-  activeTabIndicator: {
-    position: 'absolute',
-    top: -8,
-    width: 20,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: BRAND_PURPLE_ACCENT,
-  },
-  tabLabel: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#94A3B8',
-    marginTop: 3,
-  },
-  tabLabelActive: {
-    color: BRAND_PURPLE_ACCENT,
-    fontWeight: '800',
-  },
-  scanTabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scanFloatingBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -24,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    shadowColor: BRAND_PURPLE_ACCENT,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  scanTabLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#475569',
-    marginTop: 3,
-  },
 
   /* Active Ongoing Ride Banner in Card */
   activeRideOngoingBanner: {
