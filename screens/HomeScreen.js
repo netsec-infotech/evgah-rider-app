@@ -1236,6 +1236,7 @@ function BookingCalendarModal({
   const insets = useSafeAreaInsets();
   const [clockModalTarget, setClockModalTarget] = useState(null);
   const activeOptions = (packageOptions && packageOptions.length > 0) ? packageOptions : PACKAGE_OPTIONS;
+  const dropTimeLocked = !isHourlyZone && Boolean(activeOptions.find((p) => p.id === packageId)?.days);
   const baseDate = startDay || cleanDay(new Date());
   const monthsToShow = [
     new Date(baseDate.getFullYear(), baseDate.getMonth(), 1),
@@ -1457,8 +1458,9 @@ function BookingCalendarModal({
             </Pressable>
 
             <Pressable
+              disabled={dropTimeLocked}
               onPress={() => setClockModalTarget('drop')}
-              style={styles.calTimeCard}
+              style={[styles.calTimeCard, dropTimeLocked && { opacity: 0.6 }]}
             >
               <View style={styles.calTimeCardHeader}>
                 <Ionicons name="time-outline" size={14} color={TAB_PURPLE} />
@@ -1468,8 +1470,14 @@ function BookingCalendarModal({
                 {formatHourToDisplay(dropHour, dropMinute)}
               </Text>
               <View style={styles.calTimeCardBadge}>
-                <Ionicons name="alarm-outline" size={12} color={TAB_PURPLE} />
-                <Text style={styles.calTimeCardBadgeText}>Tap for Analog Clock</Text>
+                <Ionicons
+                  name={dropTimeLocked ? 'lock-closed-outline' : 'alarm-outline'}
+                  size={12}
+                  color={TAB_PURPLE}
+                />
+                <Text style={styles.calTimeCardBadgeText}>
+                  {dropTimeLocked ? 'Same as pickup time' : 'Tap for Analog Clock'}
+                </Text>
               </View>
             </Pressable>
           </View>
@@ -1515,8 +1523,8 @@ function BookingCalendarModal({
                 onChangeHours?.(hour24, hour24, minute, minute);
               } else {
                 if (isSameDay(startDay, endDay)) {
-                  const currentDropTotal = dropHour * 60 + dropMinute;
-                  const newPickupTotal = hour24 * 60 + minute;
+                  const currentDropTotal = dropHour * 60 + (parseInt(dropMinute, 10) || 0);
+                  const newPickupTotal = hour24 * 60 + (parseInt(minute, 10) || 0);
                   if (currentDropTotal < newPickupTotal) {
                     onChangeHours?.(hour24, hour24, minute, minute);
                     setClockModalTarget(null);
@@ -2543,7 +2551,8 @@ export default function HomeScreen({
         onChangeHours={(nextPickupH, nextDropH, nextPickupM = '00', nextDropM = '00') => {
           setPickupHour(nextPickupH);
           setPickupMinute(nextPickupM);
-          const pkg = PACKAGE_OPTIONS.find((p) => p.id === packageId);
+          const currentOptions = zonePackageOptions.length > 0 ? zonePackageOptions : PACKAGE_OPTIONS;
+          const pkg = isHourlyZone ? null : currentOptions.find((p) => p.id === packageId);
           if (pkg && pkg.days) {
             setDropHour(nextPickupH);
             setDropMinute(nextPickupM);
