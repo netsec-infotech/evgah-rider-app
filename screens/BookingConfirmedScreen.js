@@ -3,6 +3,7 @@ import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { openPrivacyPolicy } from '../utils/legal';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing,
@@ -359,6 +360,12 @@ export default function BookingConfirmedScreen({ vehicle, trip, receipt, onBack,
                 </View>
                 <Text style={styles.barcodeCodeText}>
                   {receipt?.bookingId || 'EVG29976125'} · VERIFIED TAX INVOICE
+                </Text>
+                <Text style={styles.receiptPrivacyText}>
+                  Your data is handled as per our{' '}
+                  <Text style={styles.receiptPrivacyLink} onPress={openPrivacyPolicy}>
+                    Privacy Policy
+                  </Text>
                 </Text>
               </View>
             </View>
@@ -798,6 +805,18 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '700',
     letterSpacing: 1.4,
+  },
+  receiptPrivacyText: {
+    marginTop: 8,
+    color: '#9B94A8',
+    fontSize: 10.5,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  receiptPrivacyLink: {
+    color: PURPLE,
+    fontWeight: '800',
+    textDecorationLine: 'underline',
   },
   serratedRowBottom: {
     flexDirection: 'row',

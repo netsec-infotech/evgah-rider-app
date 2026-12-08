@@ -28,6 +28,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
+import { openPrivacyPolicy } from '../utils/legal';
 
 const BRAND_PURPLE = '#240B4C';
 const BRAND_PURPLE_ACCENT = '#5B21B6';
@@ -537,6 +538,13 @@ export default function EndRideScreen({
                 </Text>
               </View>
             ) : null}
+
+            <Text style={styles.receiptPrivacyText}>
+              Your data is handled as per our{' '}
+              <Text style={styles.receiptPrivacyLink} onPress={openPrivacyPolicy}>
+                Privacy Policy
+              </Text>
+            </Text>
           </Animated.View>
         </View>
       </ScrollView>
@@ -1205,6 +1213,18 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderWidth: 1,
     borderColor: '#D1FAE5',
+  },
+  receiptPrivacyText: {
+    marginTop: 12,
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  receiptPrivacyLink: {
+    color: BRAND_VIOLET,
+    fontWeight: '800',
+    textDecorationLine: 'underline',
   },
   depositNoteText: {
     flex: 1,
