@@ -18,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SUPPORT_TOLL_FREE, callTollFree } from '../utils/support';
+import { VEHICLE_RANGE } from '../utils/vehicleRange';
 
 const PURPLE = '#4A168C';
 const SERRATED_COUNT = 22;
@@ -279,7 +280,7 @@ export default function BookingConfirmedScreen({ vehicle, trip, receipt, onBack,
                 {vehicle?.line || 'Heavy-Duty Cargo & Delivery EV.'}
               </Text>
               <Text style={styles.vehicleReceiptSpecs}>
-                {vehicle?.range || '70–90 km'} · Electric
+                {VEHICLE_RANGE} · Electric
               </Text>
 
               <DashedRule />
