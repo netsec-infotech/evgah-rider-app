@@ -9,9 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, apiPost, last10, rupee, shortDate } from '../services/api';
 
-const PURPLE = '#4A168C';
-const PURPLE_DARK = '#25084A';
-const PAGE = '#F7F7F8';
+const PURPLE = '#240B4C';
+const PURPLE_DARK = '#5B21B6';
+const PAGE = '#F5F3FF';
 const WALLET_HERO = require('../assets/wallet/wallet-hero.png');
 const WALLET_CARD = require('../assets/wallet/wallet-card.png');
 const OFFER_BG = require('../assets/wallet/offer-bg.png');
@@ -89,7 +89,7 @@ export default function WalletScreen({
   const insets = useSafeAreaInsets();
   const enter = (index) => (enterCards ? cardEnter(index) : undefined);
   const scrollRef = useRef(null);
-  const [rows, setRows] = useState(TRANSACTIONS);
+  const [rows, setRows] = useState([]);
   const [balance, setBalance] = useState(null);
   const [added, setAdded] = useState(0);
   const [sheet, setSheet] = useState(null);
@@ -263,7 +263,7 @@ export default function WalletScreen({
         }
       >
         <LinearGradient
-          colors={['#3B0764', '#5B21B6', '#7C3AED', '#E9D5FF', PAGE]}
+          colors={['#240B4C', '#5B21B6', '#7C3AED', '#EDE9FE', PAGE]}
           locations={[0, 0.28, 0.48, 0.72, 1]}
           style={[styles.hero, { paddingTop: insets.top + 4 }]}
         >

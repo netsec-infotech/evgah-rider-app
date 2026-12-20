@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -161,12 +163,18 @@ export default function EditProfileScreen({ profile, onBack, onSave, isMandatory
         <View style={styles.headerSpacer} />
       </View>
 
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={true}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + 110 },
+          { paddingBottom: insets.bottom + 140 },
         ]}
       >
         {/* Welcome & Profile Completion Banner */}
@@ -424,6 +432,7 @@ export default function EditProfileScreen({ profile, onBack, onSave, isMandatory
           </Animated.View>
         </Pressable>
       </View>
+      </KeyboardAvoidingView>
 
       {/* Gender Modal Picker */}
       <Modal
