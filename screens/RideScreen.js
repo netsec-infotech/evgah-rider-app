@@ -1,20 +1,7 @@
+import { colors } from '../theme';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  BackHandler,
-  Dimensions,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Dimensions, Linking, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,16 +19,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import { apiGet, apiPost, getStoredRider } from '../services/api';
+import { apiGet, apiPost, getApiBase, getStoredRider } from '../services/api';
+import { ReceiptModal } from '../components/Receipt';
 import { bmsService } from '../services/bmsService';
 import { SUPPORT_TOLL_FREE, SUPPORT_TOLL_FREE_TEL } from '../utils/support';
 import { resolveRideStartMs } from '../utils/rideClock';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
-const BRAND_PURPLE = '#4A168C';
-const BRAND_PURPLE_LIGHT = '#7C3AED';
-const DARK_NAVY = '#0F172A';
+const BRAND_PURPLE = colors.primary;
+const BRAND_PURPLE_LIGHT = colors.violet;
+const DARK_NAVY = colors.text;
 const GOOGLE_MAP_KEY = 'AIzaSyC_Pn12n9hRH5jQdxU7hQUOPDy820ehjwo';
 
 const PLACES = {
@@ -145,6 +133,7 @@ export default function RideScreen({
   onEnd,
 }) {
   const insets = useSafeAreaInsets();
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [seconds, setSeconds] = useState(1);
   const [rideMode, setRideMode] = useState('city');
   const [pausedLock, setPausedLock] = useState(false);
@@ -657,7 +646,7 @@ export default function RideScreen({
         // Route polyline in Evegah Purple
         var routePts = ${routeJson};
         L.polyline(routePts, {
-          color: '#4A168C',
+          color: '${colors.primary}',
           weight: 5,
           lineCap: 'round',
           lineJoin: 'round',
@@ -668,7 +657,7 @@ export default function RideScreen({
         dropPoint = [dropLat, dropLng];
         var livePts = [[scooterLat, scooterLng], [(scooterLat + dropLat) / 2 + 0.0015, (scooterLng + dropLng) / 2 - 0.0012], [dropLat, dropLng]];
         livePath = L.polyline(livePts, {
-          color: '#7C3AED',
+          color: '${colors.violet}',
           weight: 4,
           dashArray: '6, 6',
           lineCap: 'round',
@@ -1015,7 +1004,7 @@ export default function RideScreen({
       }
 
       const finalTxnId = initRes.data.txnid || initRes.data.tx_id || initRes.data.txn_id;
-      const finalCheckoutUrl = initRes.data.checkout_url || `https://evegah.cloud/api/payments/payu/checkout/${finalTxnId}`;
+      const finalCheckoutUrl = initRes.data.checkout_url || `${getApiBase()}/payments/payu/checkout/${finalTxnId}`;
 
       setPayuTxnId(finalTxnId);
       setPayuCheckoutUrl(finalCheckoutUrl);
@@ -1123,7 +1112,7 @@ export default function RideScreen({
   };
 
   const socColor =
-    bmsSoc < 20 ? '#EF4444' : bmsSoc < 40 ? '#F59E0B' : '#10B981';
+    bmsSoc < 20 ? colors.danger : bmsSoc < 40 ? colors.gold : colors.successBright;
 
   return (
     <View style={styles.root}>
@@ -1135,7 +1124,7 @@ export default function RideScreen({
           ref={webMapRef}
           originWhitelist={['*']}
           source={{ html: liveMapHtml, baseUrl: 'https://evegah.cloud' }}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           onMessage={onWebMapMessage}
           javaScriptEnabled
           domStorageEnabled
@@ -1171,11 +1160,8 @@ export default function RideScreen({
                 `Pickup: ${trip?.pickupName || 'Gotri Zone'}\nDrop: ${trip?.dropName || 'Gotri Zone'}\nSupport Helpline: ${SUPPORT_TOLL_FREE}`,
                 [
                   {
-                    text: 'View Tax Receipt',
-                    onPress: () => {
-                      const url = `https://evegah.cloud/api/receipts/${invoiceId}`;
-                      Linking.openURL(url).catch(() => {});
-                    },
+                    text: 'View Receipt',
+                    onPress: () => setReceiptOpen(true),
                   },
                   { text: 'Close', style: 'cancel' },
                 ]
@@ -1185,26 +1171,26 @@ export default function RideScreen({
             <View
               style={[
                 styles.hudLiveBadge,
-                pausedLock && { backgroundColor: '#FEF3C7' },
+                pausedLock && { backgroundColor: colors.warningBg },
               ]}
             >
               <View
                 style={[
                   styles.hudPulseDot,
-                  pausedLock && { backgroundColor: '#D97706' },
+                  pausedLock && { backgroundColor: colors.warning },
                 ]}
               />
               <Text
                 style={[
                   styles.hudLiveBadgeText,
-                  pausedLock && { color: '#B45309' },
+                  pausedLock && { color: colors.warningStrong },
                 ]}
               >
                 {pausedLock ? 'PAUSED' : 'LIVE'}
               </Text>
             </View>
             <Text style={styles.hudBookingId}>{bookingIdText}</Text>
-            <Ionicons name="chevron-down" size={14} color="#64748B" />
+            <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
           </Pressable>
 
           <Pressable
@@ -1241,7 +1227,7 @@ export default function RideScreen({
             style={[styles.extendBannerCard, { top: insets.top + 62 }]}
           >
             <View style={styles.extendBannerIcon}>
-              <Ionicons name="checkmark-sharp" size={15} color="#FFFFFF" />
+              <Ionicons name="checkmark-sharp" size={15} color={colors.white} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.extendBannerTitle}>
@@ -1264,7 +1250,7 @@ export default function RideScreen({
             style={[styles.toastPill, { top: insets.top + 62 }]}
           >
             <View style={styles.toastIconPulse}>
-              <Ionicons name="radio" size={13} color="#A7F3D0" />
+              <Ionicons name="radio" size={13} color={colors.successBorder} />
             </View>
             <Text style={styles.toastText} numberOfLines={1}>
               {quickToast}
@@ -1277,9 +1263,10 @@ export default function RideScreen({
       <View style={styles.deckSheet}>
         <ScrollView
           style={styles.deckScroll}
+          nestedScrollEnabled
           contentContainerStyle={[
             styles.deckScrollContent,
-            { paddingBottom: Math.max(insets.bottom, 10) },
+            { paddingBottom: Math.max(insets.bottom, 10) + 12 },
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={
@@ -1312,7 +1299,7 @@ export default function RideScreen({
               </Text>
               {(vehicle?.regNo || vehicle?.code || receipt?.vehicle_number) ? (
                 <View style={styles.assignedPlateBadge}>
-                  <Ionicons name="card-outline" size={11} color="#6D28D9" />
+                  <Ionicons name="card-outline" size={11} color={colors.accent} />
                   <Text style={styles.assignedPlateText}>
                     {vehicle?.regNo || vehicle?.code || receipt?.vehicle_number}
                   </Text>
@@ -1339,7 +1326,7 @@ export default function RideScreen({
           {/* Left: Elapsed Duration */}
           <View style={styles.cockpitSideCol}>
             <View style={styles.cockpitLabelRow}>
-              <Ionicons name="time-outline" size={12} color="#C4B5FD" />
+              <Ionicons name="time-outline" size={12} color={colors.violetSoft} />
               <Text style={styles.cockpitKicker}>DURATION</Text>
             </View>
             <Text style={styles.cockpitSideValue}>{clock(seconds)}</Text>
@@ -1362,7 +1349,7 @@ export default function RideScreen({
           <View style={[styles.cockpitSideCol, { alignItems: 'flex-end' }]}>
             <View style={styles.cockpitLabelRow}>
               <Text style={styles.cockpitKicker}>DISTANCE</Text>
-              <Ionicons name="analytics-outline" size={12} color="#C4B5FD" />
+              <Ionicons name="analytics-outline" size={12} color={colors.violetSoft} />
             </View>
             <Text style={styles.cockpitSideValue}>
               {distance.toFixed(1)} <Text style={styles.cockpitSmallUnit}>km</Text>
@@ -1414,7 +1401,7 @@ export default function RideScreen({
                         : 'refresh'
                     }
                     size={11}
-                    color={bmsStatus === 'connected' ? BRAND_PURPLE : '#2563EB'}
+                    color={bmsStatus === 'connected' ? BRAND_PURPLE : colors.info}
                   />
                 </Animated.View>
                 <Text
@@ -1509,20 +1496,20 @@ export default function RideScreen({
             <View
               style={[
                 styles.hwIconCircle,
-                pausedLock && { backgroundColor: '#FEF3C7' },
+                pausedLock && { backgroundColor: colors.warningBg },
               ]}
             >
               <Ionicons
                 name={pausedLock ? 'lock-open' : 'pause'}
                 size={15}
-                color={pausedLock ? '#D97706' : '#334155'}
+                color={pausedLock ? colors.warning : colors.textSecondary}
               />
             </View>
             <View>
               <Text
                 style={[
                   styles.hwSwitchTitle,
-                  pausedLock && { color: '#B45309' },
+                  pausedLock && { color: colors.warningStrong },
                 ]}
               >
                 {pausedLock ? 'Resume' : 'Pause'}
@@ -1665,7 +1652,7 @@ export default function RideScreen({
                 onPress={() => setExtendModalOpen(false)}
                 style={styles.modalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#334155" />
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
 
@@ -1705,14 +1692,14 @@ export default function RideScreen({
               {extendLoading ? (
                 <View style={{ paddingVertical: 28, alignItems: 'center' }}>
                   <ActivityIndicator size="small" color={BRAND_PURPLE} />
-                  <Text style={{ marginTop: 8, fontSize: 12, color: '#64748B' }}>
+                  <Text style={{ marginTop: 8, fontSize: 12, color: colors.textMuted }}>
                     Loading backend zone packages...
                   </Text>
                 </View>
               ) : availableOptions.length === 0 ? (
                 <View style={{ paddingVertical: 28, alignItems: 'center' }}>
-                  <Ionicons name="alert-circle-outline" size={28} color="#94A3B8" />
-                  <Text style={{ marginTop: 8, fontSize: 13, color: '#64748B', textAlign: 'center' }}>
+                  <Ionicons name="alert-circle-outline" size={28} color={colors.textSubtle} />
+                  <Text style={{ marginTop: 8, fontSize: 13, color: colors.textMuted, textAlign: 'center' }}>
                     No packages available in the zone for this vehicle model.
                   </Text>
                 </View>
@@ -1756,7 +1743,7 @@ export default function RideScreen({
                             <Text
                               style={[
                                 styles.extendOptTagText,
-                                active && { color: '#FFFFFF' },
+                                active && { color: colors.white },
                               ]}
                             >
                               {opt.tag}
@@ -1789,16 +1776,16 @@ export default function RideScreen({
               ]}
             >
               {isProcessingPay ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={colors.white} />
               ) : (
                 <>
-                  <Ionicons name="card-outline" size={18} color="#FFFFFF" />
+                  <Ionicons name="card-outline" size={18} color={colors.white} />
                   <Text style={styles.confirmExtendCtaText}>
                     {chosenOption
                       ? `Pay & Extend Ride · ₹${chosenOption.price}`
                       : 'Select a Package'}
                   </Text>
-                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                  <Ionicons name="arrow-forward" size={18} color={colors.white} />
                 </>
               )}
             </Pressable>
@@ -1833,7 +1820,7 @@ export default function RideScreen({
                   colors={[BRAND_PURPLE, BRAND_PURPLE_LIGHT]}
                   style={styles.bmsModalIconBox}
                 >
-                  <Ionicons name="hardware-chip" size={19} color="#FFFFFF" />
+                  <Ionicons name="hardware-chip" size={19} color={colors.white} />
                 </LinearGradient>
                 <View>
                   <Text style={styles.modalTitle}>Smart BMS Diagnostics</Text>
@@ -1846,7 +1833,7 @@ export default function RideScreen({
                 onPress={() => setBmsDetailOpen(false)}
                 style={styles.modalCloseBtn}
               >
-                <Ionicons name="close" size={20} color="#334155" />
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
 
@@ -1876,7 +1863,7 @@ export default function RideScreen({
 
               <View style={styles.bmsDiagTile}>
                 <Text style={styles.bmsDiagKicker}>PACK HEALTH</Text>
-                <Text style={[styles.bmsDiagValue, { color: '#10B981' }]}>
+                <Text style={[styles.bmsDiagValue, { color: colors.successBright }]}>
                   98% SOH
                 </Text>
                 <Text style={styles.bmsDiagSub}>Balanced Cells</Text>
@@ -1889,7 +1876,7 @@ export default function RideScreen({
                   bmsStatus === 'connected' ? 'shield-checkmark' : 'sync'
                 }
                 size={18}
-                color={bmsStatus === 'connected' ? '#059669' : BRAND_PURPLE}
+                color={bmsStatus === 'connected' ? colors.success : BRAND_PURPLE}
               />
               <Text style={styles.bmsLiveStatusText}>
                 {bmsStatus === 'connected'
@@ -1902,7 +1889,7 @@ export default function RideScreen({
               onPress={runAutoScanBms}
               style={styles.confirmExtendCta}
             >
-              <Ionicons name="refresh" size={17} color="#FFFFFF" />
+              <Ionicons name="refresh" size={17} color={colors.white} />
               <Text style={styles.confirmExtendCtaText}>
                 Re-Scan & Sync BMS Now
               </Text>
@@ -1922,7 +1909,7 @@ export default function RideScreen({
           <View style={[styles.payuHeader, { paddingTop: insets.top + 8 }]}>
             <View style={styles.payuHeaderLeft}>
               <View style={styles.payuLogoBadge}>
-                <Ionicons name="card" size={18} color="#4A168C" />
+                <Ionicons name="card" size={18} color={colors.primary} />
               </View>
               <View>
                 <Text style={styles.payuHeaderTitle}>Extend Ride Payment</Text>
@@ -1938,14 +1925,14 @@ export default function RideScreen({
                 style={styles.payuCloseBtn}
                 hitSlop={8}
               >
-                <Ionicons name="close" size={20} color="#334155" />
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
           </View>
 
           {payuLoading && (
             <View style={styles.payuLoadingBar}>
-              <ActivityIndicator size="small" color="#4A168C" />
+              <ActivityIndicator size="small" color={colors.primary} />
               <Text style={styles.payuLoadingText}>Connecting to Payment Gateway...</Text>
             </View>
           )}
@@ -1959,7 +1946,7 @@ export default function RideScreen({
               startInLoadingState
               renderLoading={() => (
                 <View style={styles.payuWebLoader}>
-                  <ActivityIndicator size="large" color="#4A168C" />
+                  <ActivityIndicator size="large" color={colors.primary} />
                   <Text style={styles.payuWebLoaderText}>Loading PayU Payment Interface...</Text>
                 </View>
               )}
@@ -1971,6 +1958,11 @@ export default function RideScreen({
           ) : null}
         </View>
       </Modal>
+      <ReceiptModal
+        id={receiptOpen ? receipt?.receiptRef?.id || receipt?.bookingId || trip?.id : null}
+        source={receipt?.receiptRef?.source || 'reservation'}
+        onClose={() => setReceiptOpen(false)}
+      />
     </View>
   );
 }
@@ -1978,12 +1970,12 @@ export default function RideScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
   mapContainer: {
     flex: 1,
     width: '100%',
-    minHeight: 260,
+    minHeight: 180,
     position: 'relative',
     backgroundColor: '#ECEFF4',
     overflow: 'hidden',
@@ -1997,7 +1989,7 @@ const styles = StyleSheet.create({
   mapLoaderText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#4A168C',
+    color: colors.primary,
   },
   osmBadge: {
     position: 'absolute',
@@ -2012,7 +2004,7 @@ const styles = StyleSheet.create({
   osmBadgeText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
 
   /* Map Markers */
@@ -2020,10 +2012,10 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -2033,19 +2025,19 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.successBright,
   },
   routeCalloutBubble: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderColor: colors.border,
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.14,
     shadowRadius: 8,
@@ -2066,7 +2058,7 @@ const styles = StyleSheet.create({
   routeCalloutTime: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   hubStationMarker: {
     alignItems: 'center',
@@ -2079,7 +2071,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#7C3AED',
+    borderColor: colors.violet,
     shadowColor: '#240B4C',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
@@ -2087,7 +2079,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   hubStationText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 11,
     fontWeight: '800',
   },
@@ -2116,14 +2108,14 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#34D399',
-    shadowColor: '#059669',
+    shadowColor: colors.success,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 5,
     elevation: 4,
   },
   batteryPinCount: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 10.5,
     fontWeight: '800',
   },
@@ -2138,7 +2130,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 5,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderTopColor: '#059669',
+    borderTopColor: colors.success,
   },
   scooterMarkerWrap: {
     width: 58,
@@ -2173,10 +2165,10 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F172A',
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -2187,11 +2179,11 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 14,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    shadowColor: '#0F172A',
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.12,
     shadowRadius: 8,
@@ -2210,12 +2202,12 @@ const styles = StyleSheet.create({
     width: 6.5,
     height: 6.5,
     borderRadius: 3.5,
-    backgroundColor: '#16A34A',
+    backgroundColor: colors.success,
   },
   hudLiveBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#15803D',
+    color: colors.successStrong,
     letterSpacing: 0.5,
   },
   hudBookingId: {
@@ -2257,10 +2249,10 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#0F172A',
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.14,
     shadowRadius: 8,
@@ -2272,7 +2264,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 14,
     right: 14,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colors.successBg,
     borderWidth: 1,
     borderColor: '#6EE7B7',
     borderRadius: 16,
@@ -2291,7 +2283,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.successBright,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2316,7 +2308,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
@@ -2333,18 +2325,18 @@ const styles = StyleSheet.create({
   toastText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.white,
   },
 
   /* Bottom Cockpit Deck Sheet */
   deckSheet: {
-    maxHeight: Math.round(SCREEN_H * 0.46),
-    height: Math.round(SCREEN_H * 0.45),
+    maxHeight: Math.round(SCREEN_H * (SCREEN_H < 720 ? 0.56 : 0.46)),
+    height: Math.round(SCREEN_H * (SCREEN_H < 720 ? 0.55 : 0.45)),
     marginTop: -20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
-    shadowColor: '#0F172A',
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.1,
     shadowRadius: 18,
@@ -2362,7 +2354,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: colors.borderStrong,
     alignSelf: 'center',
     marginBottom: 10,
   },
@@ -2377,9 +2369,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 46,
     borderRadius: 14,
-    backgroundColor: '#F5F3FF',
+    backgroundColor: colors.tint,
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: colors.tintBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2405,7 +2397,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2414,17 +2406,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#EDE9FE',
+    backgroundColor: colors.tintStrong,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: colors.tintBorder,
   },
   assignedPlateText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#6D28D9',
+    color: colors.accent,
     letterSpacing: 0.3,
   },
   iotVerifiedText: {
@@ -2435,12 +2427,12 @@ const styles = StyleSheet.create({
   vehicleRouteSub: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   modeSegmentWrap: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     padding: 3,
     borderRadius: 11,
   },
@@ -2455,10 +2447,10 @@ const styles = StyleSheet.create({
   modeMiniBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   modeMiniBtnTextActive: {
-    color: '#FFFFFF',
+    color: colors.white,
   },
 
   /* Row 2: Dark-Violet Speedometer Cockpit Cluster */
@@ -2482,20 +2474,20 @@ const styles = StyleSheet.create({
   cockpitKicker: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#C4B5FD',
+    color: colors.violetSoft,
     letterSpacing: 0.7,
   },
   cockpitSideValue: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: colors.white,
     marginTop: 3,
     fontVariant: ['tabular-nums'],
   },
   cockpitSmallUnit: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DDD6FE',
+    color: colors.tintBorder,
   },
   cockpitSideSub: {
     fontSize: 10.5,
@@ -2516,7 +2508,7 @@ const styles = StyleSheet.create({
   speedHeroNumber: {
     fontSize: 30,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: colors.white,
     lineHeight: 33,
     fontVariant: ['tabular-nums'],
   },
@@ -2536,19 +2528,19 @@ const styles = StyleSheet.create({
   },
   bmsCard: {
     flex: 1.15,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 16,
     padding: 11,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   dropScheduleCard: {
     flex: 0.85,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 16,
     padding: 11,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     justifyContent: 'space-between',
   },
   bmsCardHeader: {
@@ -2569,25 +2561,25 @@ const styles = StyleSheet.create({
   cardSmallTitle: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
     letterSpacing: 0.5,
   },
   bmsSyncChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: colors.infoBg,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   bmsSyncChipConnected: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
   },
   bmsSyncChipText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#2563EB',
+    color: colors.info,
   },
   bmsMainReadoutRow: {
     flexDirection: 'row',
@@ -2602,7 +2594,7 @@ const styles = StyleSheet.create({
   bmsRangeMeta: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textBody,
   },
   segmentedBarRow: {
     flexDirection: 'row',
@@ -2613,10 +2605,10 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: colors.border,
   },
   extendMiniTag: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     paddingHorizontal: 5,
     paddingVertical: 1.5,
     borderRadius: 5,
@@ -2642,7 +2634,7 @@ const styles = StyleSheet.create({
   dropZoneSubText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
 
@@ -2654,9 +2646,9 @@ const styles = StyleSheet.create({
   },
   hwSwitchBtn: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 14,
     paddingVertical: 8,
     paddingHorizontal: 9,
@@ -2665,8 +2657,8 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   hwSwitchBtnActiveAmber: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#F59E0B',
+    backgroundColor: colors.warningBg,
+    borderColor: colors.gold,
   },
   hwSwitchBtnActiveRose: {
     backgroundColor: '#FFF1F2',
@@ -2676,7 +2668,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2688,7 +2680,7 @@ const styles = StyleSheet.create({
   hwSwitchSub: {
     fontSize: 9.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
 
   /* Row 5: Bottom Primary CTAs */
@@ -2703,7 +2695,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     borderWidth: 1.5,
     borderColor: BRAND_PURPLE,
-    backgroundColor: '#FAF5FF',
+    backgroundColor: colors.tint,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2737,13 +2729,13 @@ const styles = StyleSheet.create({
   primaryEndText: {
     fontSize: 14.5,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
   primaryEndIconPill: {
     width: 34,
     height: 34,
     borderRadius: 11,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2758,7 +2750,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   modalSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 18,
@@ -2779,14 +2771,14 @@ const styles = StyleSheet.create({
   modalSubtitle: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   modalCloseBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2794,17 +2786,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 16,
     padding: 13,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     marginBottom: 12,
   },
   scheduleKicker: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textSubtle,
     letterSpacing: 0.6,
   },
   scheduleTimeVal: {
@@ -2817,7 +2809,7 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: 8,
@@ -2832,20 +2824,20 @@ const styles = StyleSheet.create({
     padding: 13,
     borderRadius: 15,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.border,
+    backgroundColor: colors.white,
     marginBottom: 9,
   },
   extendOptionCardActive: {
     borderColor: BRAND_PURPLE,
-    backgroundColor: '#FAF5FF',
+    backgroundColor: colors.tint,
   },
   radioOuter: {
     width: 20,
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#CBD5E1',
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2869,7 +2861,7 @@ const styles = StyleSheet.create({
     color: DARK_NAVY,
   },
   extendOptTag: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2880,11 +2872,11 @@ const styles = StyleSheet.create({
   extendOptTagText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#475569',
+    color: colors.textBody,
   },
   extendOptSub: {
     fontSize: 11.5,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   extendOptPrice: {
@@ -2905,11 +2897,11 @@ const styles = StyleSheet.create({
   confirmExtendCtaText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
   payuModalContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
   payuHeader: {
     flexDirection: 'row',
@@ -2917,9 +2909,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: colors.border,
   },
   payuHeaderLeft: {
     flexDirection: 'row',
@@ -2930,18 +2922,18 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 8,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   payuHeaderTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   payuHeaderSubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textMuted,
   },
   payuHeaderRight: {
     flexDirection: 'row',
@@ -2949,7 +2941,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   payuAmountPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -2957,13 +2949,13 @@ const styles = StyleSheet.create({
   payuAmountText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#4A168C',
+    color: colors.primary,
   },
   payuCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2973,11 +2965,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     gap: 8,
-    backgroundColor: '#FAF5FF',
+    backgroundColor: colors.tint,
   },
   payuLoadingText: {
     fontSize: 12,
-    color: '#4A168C',
+    color: colors.primary,
     fontWeight: '600',
   },
   payuWebView: {
@@ -2987,7 +2979,7 @@ const styles = StyleSheet.create({
 
   /* BMS Modal Sheet */
   bmsModalSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 18,
@@ -3019,16 +3011,16 @@ const styles = StyleSheet.create({
   },
   bmsDiagTile: {
     width: '48%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 16,
     padding: 13,
   },
   bmsDiagKicker: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
     letterSpacing: 0.6,
   },
   bmsDiagValue: {
@@ -3040,15 +3032,15 @@ const styles = StyleSheet.create({
   bmsDiagSub: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSubtle,
   },
   bmsLiveStatusBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colors.successBg,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: colors.successBorder,
     borderRadius: 13,
     paddingHorizontal: 12,
     paddingVertical: 10,

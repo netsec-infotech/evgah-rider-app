@@ -1,4 +1,7 @@
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../theme';
+import { Hero } from '../components/ui';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import * as Device from 'expo-device';
@@ -27,23 +30,18 @@ export default function SecurityScreen({ phone, onBack, onLogout }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable hitSlop={8} style={styles.back} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color="#1C1C1C" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Security</Text>
-        <View style={styles.headerSide} />
-      </View>
+      <StatusBar style="light" />
+      <Hero title="Security" onBack={onBack} />
 
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
       >
         <Text style={styles.section}>This phone</Text>
         <Animated.View entering={cardEnter(0)} style={styles.card}>
           <View style={styles.icon}>
-            <Ionicons name="phone-portrait-outline" size={20} color="#4A168C" />
+            <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
           </View>
           <View style={styles.copy}>
             <Text style={styles.name}>{phoneName()}</Text>
@@ -54,7 +52,7 @@ export default function SecurityScreen({ phone, onBack, onLogout }) {
 
         <Animated.View entering={cardEnter(1)} style={styles.account}>
           <Text style={styles.accountLabel}>Signed in as</Text>
-          <Text style={styles.accountPhone}>{phone || '+91 9999999999'}</Text>
+          <Text style={styles.accountPhone}>{phone || '—'}</Text>
         </Animated.View>
 
         <Pressable onPress={onLogout} style={styles.logout}>
@@ -69,7 +67,7 @@ export default function SecurityScreen({ phone, onBack, onLogout }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F7F7F8',
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: 16,
@@ -82,12 +80,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 17,
     fontWeight: '700',
   },
@@ -98,13 +96,13 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 10,
     marginHorizontal: 20,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
   },
   card: {
     marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     padding: 16,
     flexDirection: 'row',
@@ -123,7 +121,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   name: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '800',
   },
@@ -141,18 +139,18 @@ const styles = StyleSheet.create({
   account: {
     marginTop: 12,
     marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     padding: 16,
   },
   accountLabel: {
-    color: '#8A8496',
+    color: colors.textMuted,
     fontSize: 12,
     fontWeight: '700',
   },
   accountPhone: {
     marginTop: 4,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
   },

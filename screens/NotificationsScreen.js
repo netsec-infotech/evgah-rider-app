@@ -1,11 +1,8 @@
+import { colors } from '../theme';
+import { Hero, IconButton } from '../components/ui';
 import { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -21,7 +18,7 @@ import {
   mergeNotifications,
 } from '../utils/notifications';
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 const PURPLE_DEEP = '#24083C';
 const PURPLE_SUB = '#280D42';
 const TEXT_MUTED = '#736B82';
@@ -30,8 +27,8 @@ const FILTERS = ['All', 'Rides', 'Wallet', 'Offers', 'System'];
 const NOTIF_ICONS = {
   Rides: { icon: 'bicycle', bg: '#EDE4F7', color: PURPLE },
   Wallet: { icon: 'wallet-outline', bg: '#E0F2FE', color: '#0284C7' },
-  Offers: { icon: 'pricetag-outline', bg: '#FEF3C7', color: '#D97706' },
-  System: { icon: 'information-circle-outline', bg: '#F1F5F9', color: '#64748B' },
+  Offers: { icon: 'pricetag-outline', bg: colors.warningBg, color: colors.warning },
+  System: { icon: 'information-circle-outline', bg: colors.surfaceAlt, color: colors.textMuted },
 };
 
 export default function NotificationsScreen({
@@ -156,35 +153,13 @@ export default function NotificationsScreen({
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-
-      {/* Sober Minimal Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Pressable hitSlop={8} style={styles.backBtn} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color={PURPLE_DEEP} />
-        </Pressable>
-
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Notifications</Text>
-          {unreadCount > 0 ? (
-            <View style={styles.unreadBadgePill}>
-              <Text style={styles.unreadBadgeText}>{unreadCount} new</Text>
-            </View>
-          ) : null}
-        </View>
-
-        {unreadCount > 0 ? (
-          <Pressable
-            hitSlop={8}
-            onPress={handleReadAll}
-            style={styles.markAllBtn}
-          >
-            <Text style={styles.markAllText}>Mark read</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.headerRightSpacer} />
-        )}
-      </View>
+      <StatusBar style="light" />
+      <Hero
+        title="Notifications"
+        subtitle={unreadCount > 0 ? `${unreadCount} new` : undefined}
+        onBack={onBack}
+        right={unreadCount > 0 ? <IconButton icon="checkmark-done" label="Mark all read" onPress={handleReadAll} /> : null}
+      />
 
       {/* Clean Category Filter Strip */}
       <View style={styles.filtersWrapper}>
@@ -212,6 +187,7 @@ export default function NotificationsScreen({
 
       {/* Main List */}
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.listContainer,
@@ -286,7 +262,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -313,7 +289,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   unreadBadgePill: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 99,
@@ -338,7 +314,7 @@ const styles = StyleSheet.create({
 
   /* Filter Strip */
   filtersWrapper: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F0F7',
     paddingVertical: 10,
@@ -362,7 +338,7 @@ const styles = StyleSheet.create({
     color: '#635B72',
   },
   filterChipTextOn: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontWeight: '800',
   },
 
@@ -375,7 +351,7 @@ const styles = StyleSheet.create({
   notifRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 14,
     padding: 13,
     gap: 12,

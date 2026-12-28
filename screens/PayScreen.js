@@ -1,36 +1,19 @@
+import { colors } from '../theme';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { Image } from 'expo-image';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { apiGet, apiPost } from '../services/api';
-import { VEHICLE_RANGE } from '../utils/vehicleRange';
+import { apiGet, apiPost, getApiBase } from '../services/api';
+import { VehicleImage } from '../components/VehicleCard';
 import { WebView } from 'react-native-webview';
 import { SUPPORT_TOLL_FREE, SUPPORT_TOLL_FREE_TEL } from '../utils/support';
 
-const BRAND_PURPLE = '#4A168C';
-const BRAND_PURPLE_DARK = '#250952';
-const BRAND_PURPLE_LIGHT = '#F3EEF8';
-const BRAND_PURPLE_MID = '#7C3AED';
-
-const DAY_RATE_DEFAULT = {
-  'Evegah Fly': 149,
-  'Evegah Mink': 199,
-  'Evegah City': 229,
-  'Evegah Pro': 299,
-};
+const BRAND_PURPLE = colors.primary;
+const BRAND_PURPLE_DARK = colors.primaryDark;
+const BRAND_PURPLE_LIGHT = colors.tint;
+const BRAND_PURPLE_MID = colors.violet;
 
 function rupee(amount) {
   const sign = amount < 0 ? '−' : '';
@@ -62,7 +45,6 @@ function getFormattedDropDate(dropAt) {
 export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }) {
   const insets = useSafeAreaInsets();
   const [couponsList, setCouponsList] = useState([]);
-  const [pricingRates, setPricingRates] = useState(DAY_RATE_DEFAULT);
   const [offerOn, setOfferOn] = useState(false);
   const [appliedCode, setAppliedCode] = useState('');
   const [appliedDiscountAmt, setAppliedDiscountAmt] = useState(0);
@@ -127,28 +109,12 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
         const mapped = active.map((c) => ({
           id: String(c.id || c.code),
           code: c.code,
-          title: c.title || `Flat ₹${parseFloat(c.discount_value || 50)} OFF`,
+          title: c.title || `Flat ₹${parseFloat(c.discount_value || 0)} OFF`,
           subtitle: c.description || `Use code ${c.code} on this EV booking`,
-          discount: parseFloat(c.discount_value || 50),
+          discount: parseFloat(c.discount_value || 0),
           minOrder: parseFloat(c.min_order || 0),
         }));
         setCouponsList(mapped);
-      })
-      .catch(() => {});
-
-    apiGet('/vehicles/models')
-      .then((res) => {
-        if (!mounted) return;
-        const models = res?.data || (Array.isArray(res) ? res : []);
-        if (models.length > 0) {
-          const map = { ...DAY_RATE_DEFAULT };
-          models.forEach((m) => {
-            if (m.name) {
-              map[m.name] = m.daily_rate ? parseFloat(m.daily_rate) : (map[m.name] || 199);
-            }
-          });
-          setPricingRates(map);
-        }
       })
       .catch(() => {});
 
@@ -163,12 +129,16 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
     vehicle?.rate ||
     vehicle?.priceNum ||
     (vehicle?.packagePrice !== undefined ? Number(vehicle.packagePrice) : null) ||
-    pricingRates[vehicle?.name] ||
-    DAY_RATE_DEFAULT[vehicle?.name] ||
     0;
 
+  const hourly = Boolean(vehicle?.isHourly);
+  const hours = trip?.pickupAt && trip?.dropAt ? Math.max(1, Math.ceil((trip.dropAt - trip.pickupAt) / 36e5)) : 1;
+  const durationText = hourly ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : `${days} ${days === 1 ? 'day' : 'days'}`;
+
   let fare = 0;
-  if (vehicle?.packagePrice !== undefined && vehicle?.packagePrice !== null) {
+  if (hourly) {
+    fare = Number(modelRate) * hours;
+  } else if (vehicle?.packagePrice !== undefined && vehicle?.packagePrice !== null) {
     const pkgDur = Number(vehicle.packageDuration || trip?.packageDays || 1);
     if (pkgDur > 1) {
       const intervals = Math.max(1, Math.round(days / pkgDur));
@@ -190,7 +160,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
   );
   const total = Math.max(0, fare + deposit + flexiDeliveryCharge - discount);
 
-  const initialPhone = (riderProfile?.phone || trip?.phone || riderProfile?.mobile || '8128251172')
+  const initialPhone = (riderProfile?.phone || trip?.phone || riderProfile?.mobile || '')
     .replace(/\D/g, '')
     .slice(-10);
   const cleanPhone = customPhone || initialPhone;
@@ -308,7 +278,12 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
 
     try {
       const riderName = riderProfile?.name || trip?.riderName || 'Evegah Rider';
-      const riderPhone = cleanPhone || '8128251172';
+      const riderPhone = cleanPhone;
+      if (riderPhone.length !== 10 || !(total > 0)) {
+        setIsProcessing(false);
+        Alert.alert('Cannot start payment', riderPhone.length !== 10 ? 'Add a valid mobile number to continue.' : 'This vehicle has no price configured.');
+        return;
+      }
       const riderEmail = riderProfile?.email || `rider_${riderPhone}@evegah.com`;
 
       // Prevent concurrent bookings if rider already has an active ongoing ride
@@ -342,7 +317,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
       }
 
       const finalTxnId = initRes.data.txnid || initRes.data.tx_id || initRes.data.txn_id;
-      const finalCheckoutUrl = initRes.data.checkout_url || `https://evegah.cloud/api/payments/payu/checkout/${finalTxnId}`;
+      const finalCheckoutUrl = initRes.data.checkout_url || `${getApiBase()}/payments/payu/checkout/${finalTxnId}`;
 
       paymentHandledRef.current = false;
       setPayuTxnId(finalTxnId);
@@ -387,7 +362,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.headerLeft}>
           <Pressable hitSlop={12} onPress={onBack} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color="#0F172A" />
+            <Ionicons name="arrow-back" size={22} color={colors.text} />
           </Pressable>
           <Text style={styles.headerTitle}>Checkout</Text>
         </View>
@@ -415,13 +390,14 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
 
       {/* ── Deep Purple Urgency Hold Banner ── */}
       <View style={styles.holdBanner}>
-        <Ionicons name="stopwatch-outline" size={19} color="#FFFFFF" />
+        <Ionicons name="stopwatch-outline" size={19} color={colors.white} />
         <Text style={styles.holdBannerText}>
           On hold for {holdMins}:{holdSecs} mins. Complete your booking in time to make this EV yours.
         </Text>
       </View>
 
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
@@ -445,23 +421,15 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
             <View style={styles.onHoldBadge}>
               <Text style={styles.onHoldText}>ON HOLD</Text>
             </View>
-            {vehicle?.image ? (
-              <Image
-                source={vehicle.image}
-                style={styles.vehicleThumb}
-                contentFit="contain"
-              />
-            ) : (
-              <Ionicons name="bicycle" size={40} color={BRAND_PURPLE} />
-            )}
+            <VehicleImage vehicle={vehicle} style={styles.vehicleThumb} />
           </View>
 
           <View style={styles.vehicleInfoCol}>
             <Text style={styles.vehicleTitle} numberOfLines={1}>
-              {`${vehicle?.name || 'Evegah Pro'} ${vehicle?.edition || 'Smart Long Range'}`}
+              {[vehicle?.name, vehicle?.edition].filter(Boolean).join(' ')}
             </Text>
             <Text style={styles.vehicleSpecs} numberOfLines={1}>
-              {`${VEHICLE_RANGE} · Electric`}
+              {[vehicle?.range, 'Electric'].filter(Boolean).join(' · ')}
             </Text>
             <View style={styles.vehiclePriceRow}>
               <Text style={styles.vehiclePrice}>{rupee(fare)}</Text>
@@ -498,7 +466,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
           </View>
 
           <Text style={styles.standardSub}>
-            EV held for {days} {days === 1 ? 'day' : 'days'} until {getFormattedDropDate(trip?.dropAt)}
+            EV held for {durationText} until {getFormattedDropDate(trip?.dropAt)}
           </Text>
 
           <View style={styles.standardBottomRow}>
@@ -560,7 +528,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
                 style={styles.couponSelectAction}
               >
                 <Text style={styles.couponSelectActionText}>SELECT</Text>
-                <Ionicons name="chevron-forward" size={13} color="#FFFFFF" />
+                <Ionicons name="chevron-forward" size={13} color={colors.white} />
               </Pressable>
             )}
           </View>
@@ -607,7 +575,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
           <View style={styles.billItemRow}>
             <View style={styles.billLabelWithInfo}>
               <Text style={styles.billItemLabel}>Refundable Security Deposit</Text>
-              <Ionicons name="information-circle-outline" size={14} color="#64748B" />
+              <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
             </View>
             <Text style={[styles.billItemValue, deposit === 0 && { color: BRAND_PURPLE }]}>
               {deposit === 0 ? '₹0 (WAIVED)' : rupee(deposit)}
@@ -661,7 +629,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
         >
           {isProcessing ? (
             <View style={styles.processingRow}>
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ActivityIndicator size="small" color={colors.white} />
               <Text style={styles.proceedPayText}>CONNECTING TO PAYU...</Text>
             </View>
           ) : (
@@ -694,7 +662,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
               keyboardType="phone-pad"
               maxLength={10}
               placeholder="Enter 10-digit mobile number"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textSubtle}
               defaultValue={cleanPhone}
               onChangeText={(t) => setCustomPhone(t.replace(/\D/g, '').slice(-10))}
             />
@@ -723,14 +691,14 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Detailed Fare Breakup</Text>
               <Pressable hitSlop={10} onPress={() => setBreakupModalOpen(false)} style={styles.sheetCloseBtn}>
-                <Ionicons name="close" size={18} color="#334155" />
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
               </Pressable>
             </View>
 
             <View style={styles.sheetBody}>
               <View style={styles.sheetRow}>
                 <Text style={styles.sheetLabel}>
-                  {vehicle?.name || 'Evegah Pro'} {vehicle?.packageDuration && Number(vehicle.packageDuration) > 1 ? `(${vehicle.packageName || 'Package'})` : `(${rupee(modelRate)} × ${days} ${days === 1 ? 'Day' : 'Days'})`}
+                  {vehicle?.name} {vehicle?.packageDuration && Number(vehicle.packageDuration) > 1 ? `(${vehicle.packageName || 'Package'})` : `(${rupee(modelRate)} × ${durationText})`}
                 </Text>
                 <Text style={styles.sheetVal}>{rupee(fare)}</Text>
               </View>
@@ -780,7 +748,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
                 <Text style={styles.sheetTitle}>100% Refund Guarantee</Text>
               </View>
               <Pressable hitSlop={10} onPress={() => setRefundableModalOpen(false)} style={styles.sheetCloseBtn}>
-                <Ionicons name="close" size={18} color="#334155" />
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
               </Pressable>
             </View>
 
@@ -820,7 +788,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
                 <Text style={styles.sheetSub}>Select or enter promo code to apply on checkout</Text>
               </View>
               <Pressable hitSlop={10} onPress={() => setCouponPopupOpen(false)} style={styles.sheetCloseBtn}>
-                <Ionicons name="close" size={18} color="#334155" />
+                <Ionicons name="close" size={18} color={colors.textSecondary} />
               </Pressable>
             </View>
 
@@ -829,7 +797,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
               <TextInput
                 style={styles.customPromoInput}
                 placeholder="Enter promo code (e.g. SAVE50)"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textSubtle}
                 autoCapitalize="characters"
                 value={customPromoInput}
                 onChangeText={setCustomPromoInput}
@@ -868,7 +836,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
             <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 320 }}>
               {couponsList.length === 0 ? (
                 <View style={styles.emptyCouponsBox}>
-                  <Ionicons name="ticket-outline" size={36} color="#CBD5E1" />
+                  <Ionicons name="ticket-outline" size={36} color={colors.borderStrong} />
                   <Text style={styles.emptyCouponsText}>No active coupons available right now.</Text>
                 </View>
               ) : (
@@ -898,7 +866,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
                         <Text
                           style={[
                             styles.applyTicketBtnText,
-                            isCurrent && { color: '#FFFFFF' },
+                            isCurrent && { color: colors.white },
                           ]}
                         >
                           {isCurrent ? 'APPLIED' : 'APPLY'}
@@ -935,7 +903,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
               <View style={{ flex: 1 }}>
                 <Text style={styles.incompleteVehName}>{vehicle?.name || 'Evegah EV'}</Text>
                 <Text style={styles.incompleteVehDates}>
-                  {days} {days === 1 ? 'day' : 'days'} · Total Payable {rupee(total)}
+                  {durationText} · Total Payable {rupee(total)}
                 </Text>
               </View>
               <View style={styles.incompleteBadge}>
@@ -947,7 +915,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
               style={styles.reholdBtn}
               onPress={handleRehold}
             >
-              <Ionicons name="refresh" size={18} color="#FFFFFF" />
+              <Ionicons name="refresh" size={18} color={colors.white} />
               <Text style={styles.reholdBtnText}>Re-Hold for 10 Mins & Pay</Text>
             </Pressable>
 
@@ -989,7 +957,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
                 <Text style={styles.payuAmountText}>{rupee(total)}</Text>
               </View>
               <Pressable hitSlop={10} style={styles.payuCloseBtn} onPress={handleCancelPayuModal}>
-                <Ionicons name="close" size={20} color="#1E293B" />
+                <Ionicons name="close" size={20} color={colors.textStrong} />
               </Pressable>
             </View>
           </View>
@@ -1029,7 +997,7 @@ export default function PayScreen({ vehicle, trip, riderProfile, onBack, onPay }
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
 
   /* Header */
@@ -1039,7 +1007,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -1055,7 +1023,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   callSupportBtn: {
     width: 36,
@@ -1078,7 +1046,7 @@ const styles = StyleSheet.create({
   holdBannerText: {
     flex: 1,
     fontSize: 13,
-    color: '#FFFFFF',
+    color: colors.white,
     fontWeight: '500',
     lineHeight: 18,
   },
@@ -1098,7 +1066,7 @@ const styles = StyleSheet.create({
   },
   refundableText: {
     fontSize: 13,
-    color: '#0F172A',
+    color: colors.text,
     fontWeight: '500',
   },
   refundableUnderline: {
@@ -1111,13 +1079,13 @@ const styles = StyleSheet.create({
   vehicleCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     padding: 12,
     gap: 12,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -1128,13 +1096,13 @@ const styles = StyleSheet.create({
     width: 105,
     height: 80,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     position: 'relative',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.surfaceAlt,
   },
   onHoldBadge: {
     position: 'absolute',
@@ -1149,7 +1117,7 @@ const styles = StyleSheet.create({
   onHoldText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
     letterSpacing: 0.5,
   },
   vehicleThumb: {
@@ -1162,11 +1130,11 @@ const styles = StyleSheet.create({
   vehicleTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   vehicleSpecs: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   vehiclePriceRow: {
@@ -1178,12 +1146,12 @@ const styles = StyleSheet.create({
   vehiclePrice: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   vehicleEmi: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   viewBreakupLink: {
     marginTop: 3,
@@ -1191,7 +1159,7 @@ const styles = StyleSheet.create({
   },
   viewBreakupText: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
     textDecorationLine: 'underline',
     
   },
@@ -1201,7 +1169,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: BRAND_PURPLE,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     padding: 16,
     marginBottom: 16,
     shadowColor: BRAND_PURPLE,
@@ -1252,7 +1220,7 @@ const styles = StyleSheet.create({
   },
   standardSub: {
     fontSize: 13,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 6,
     marginLeft: 30,
   },
@@ -1263,7 +1231,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: colors.surfaceAlt,
   },
   learnMoreRow: {
     flexDirection: 'row',
@@ -1307,13 +1275,13 @@ const styles = StyleSheet.create({
 
   /* Standalone Coupons Card */
   couponCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     padding: 14,
     marginBottom: 16,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
@@ -1342,11 +1310,11 @@ const styles = StyleSheet.create({
   couponCardTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   couponCardSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   couponSelectAction: {
@@ -1361,7 +1329,7 @@ const styles = StyleSheet.create({
   couponSelectActionText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
     letterSpacing: 0.5,
   },
   couponRemoveAction: {
@@ -1369,13 +1337,13 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
   },
   couponRemoveActionText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#EF4444',
+    color: colors.danger,
     letterSpacing: 0.5,
   },
   couponAppliedBanner: {
@@ -1400,11 +1368,11 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     marginTop: 6,
     borderTopWidth: 1,
-    borderTopColor: '#F8FAFC',
+    borderTopColor: colors.surfaceMuted,
   },
   couponBrowseText: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
   },
   couponBrowseLink: {
     fontSize: 12,
@@ -1414,17 +1382,17 @@ const styles = StyleSheet.create({
 
   /* Bill Details Card */
   billDetailsCard: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     padding: 16,
     marginBottom: 20,
   },
   billCardTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#64748B',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 12,
@@ -1437,7 +1405,7 @@ const styles = StyleSheet.create({
   },
   billItemLabel: {
     fontSize: 14,
-    color: '#0F172A',
+    color: colors.text,
     fontWeight: '500',
   },
   billLabelWithInfo: {
@@ -1447,7 +1415,7 @@ const styles = StyleSheet.create({
   },
   billItemValue: {
     fontSize: 14,
-    color: '#0F172A',
+    color: colors.text,
     fontWeight: '700',
   },
   billDiscountLabel: {
@@ -1462,7 +1430,7 @@ const styles = StyleSheet.create({
   },
   billDivider: {
     height: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: colors.border,
     marginVertical: 10,
   },
   billTotalRow: {
@@ -1474,12 +1442,12 @@ const styles = StyleSheet.create({
   billTotalLabel: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   billTotalValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
 
   /* Sticky Bottom Dock */
@@ -1488,12 +1456,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: colors.surfaceAlt,
     paddingHorizontal: 16,
     paddingTop: 10,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -1507,12 +1475,12 @@ const styles = StyleSheet.create({
   },
   riderBookingText: {
     fontSize: 13,
-    color: '#334155',
+    color: colors.textSecondary,
     fontWeight: '500',
   },
   riderBookingNumber: {
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   riderEditBtn: {
     fontSize: 13,
@@ -1537,13 +1505,13 @@ const styles = StyleSheet.create({
   proceedPayText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
     letterSpacing: 0.5,
   },
   proceedPayAmount: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
   processingRow: {
     flexDirection: 'row',
@@ -1563,11 +1531,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetModal: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -1577,7 +1545,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: colors.borderStrong,
     alignSelf: 'center',
     marginBottom: 16,
   },
@@ -1590,18 +1558,18 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   sheetSub: {
     fontSize: 13,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   sheetCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1615,12 +1583,12 @@ const styles = StyleSheet.create({
   },
   sheetLabel: {
     fontSize: 14,
-    color: '#334155',
+    color: colors.textSecondary,
   },
   sheetVal: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   sheetLabelDiscount: {
     fontSize: 14,
@@ -1634,13 +1602,13 @@ const styles = StyleSheet.create({
   },
   sheetDivider: {
     height: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     marginVertical: 4,
   },
   sheetTotalLabel: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   sheetTotalVal: {
     fontSize: 17,
@@ -1663,19 +1631,19 @@ const styles = StyleSheet.create({
   policyPointText: {
     flex: 1,
     fontSize: 13,
-    color: '#334155',
+    color: colors.textSecondary,
     lineHeight: 18,
   },
 
   phoneInput: {
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: colors.borderStrong,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
     marginTop: 14,
     marginBottom: 16,
   },
@@ -1686,7 +1654,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   savePhoneBtnText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -1702,12 +1670,12 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 44,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: colors.borderStrong,
     borderRadius: 10,
     paddingHorizontal: 12,
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   customPromoBtn: {
     height: 44,
@@ -1718,7 +1686,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   customPromoBtnText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -1731,21 +1699,21 @@ const styles = StyleSheet.create({
   },
   emptyCouponsText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: colors.textSubtle,
   },
   couponTicketCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     marginBottom: 10,
   },
   couponCodePill: {
-    backgroundColor: '#EDE9FE',
+    backgroundColor: colors.tintStrong,
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -1760,11 +1728,11 @@ const styles = StyleSheet.create({
   couponTicketTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   couponTicketDesc: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 1,
   },
   applyTicketBtn: {
@@ -1779,7 +1747,7 @@ const styles = StyleSheet.create({
   applyTicketBtnText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
 
   /* Incomplete Booking Modal */
@@ -1793,11 +1761,11 @@ const styles = StyleSheet.create({
   incompleteModalCard: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -1815,12 +1783,12 @@ const styles = StyleSheet.create({
   incompleteTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
     textAlign: 'center',
   },
   incompleteSub: {
     fontSize: 13,
-    color: '#64748B',
+    color: colors.textMuted,
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 19,
@@ -1828,9 +1796,9 @@ const styles = StyleSheet.create({
   incompleteSummaryBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderRadius: 14,
     padding: 12,
     width: '100%',
@@ -1840,15 +1808,15 @@ const styles = StyleSheet.create({
   incompleteVehName: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   incompleteVehDates: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   incompleteBadge: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.dangerBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
@@ -1856,7 +1824,7 @@ const styles = StyleSheet.create({
   incompleteBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#DC2626',
+    color: colors.danger,
     letterSpacing: 0.5,
   },
   reholdBtn: {
@@ -1876,7 +1844,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   reholdBtnText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 15,
     fontWeight: '800',
   },
@@ -1888,7 +1856,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chooseOtherBtnText: {
-    color: '#64748B',
+    color: colors.textMuted,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -1896,7 +1864,7 @@ const styles = StyleSheet.create({
   /* PayU WebView */
   payuModalContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
   payuHeader: {
     flexDirection: 'row',
@@ -1905,8 +1873,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderBottomColor: colors.border,
+    backgroundColor: colors.white,
   },
   payuHeaderLeft: {
     flexDirection: 'row',
@@ -1924,11 +1892,11 @@ const styles = StyleSheet.create({
   payuHeaderTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
   },
   payuHeaderSubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textMuted,
   },
   payuHeaderRight: {
     flexDirection: 'row',
@@ -1936,7 +1904,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   payuAmountPill: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -1950,7 +1918,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1960,24 +1928,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
   },
   payuLoadingText: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
   },
   payuWebView: {
     flex: 1,
   },
   payuWebLoader: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#FFFFFF',
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   payuWebLoaderText: {
     fontSize: 14,
-    color: '#64748B',
+    color: colors.textMuted,
   },
 });

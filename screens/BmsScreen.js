@@ -1,12 +1,7 @@
+import { colors } from '../theme';
 import { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  ActivityIndicator,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, ActivityIndicator } from 'react-native';
+import { Text } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
@@ -21,11 +16,11 @@ import { cardEnter } from '../utils/cardEnter';
 import { bmsService } from '../services/bmsService';
 import { apiGet } from '../services/api';
 
-const PURPLE = '#4A168C';
-const DARK_NAVY = '#0F172A';
-const EMERALD = '#10B981';
-const AMBER = '#F59E0B';
-const ROSE = '#EF4444';
+const PURPLE = colors.primary;
+const DARK_NAVY = colors.text;
+const EMERALD = colors.successBright;
+const AMBER = colors.gold;
+const ROSE = colors.danger;
 
 export default function BmsScreen({ onBack, defaultBatteryId }) {
   const insets = useSafeAreaInsets();
@@ -96,7 +91,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
       <StatusBar style="dark" />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable hitSlop={10} style={styles.back} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color="#1C1C1C" />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </Pressable>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>BMS Telemetry</Text>
@@ -122,6 +117,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
       </View>
 
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 36 }}
       >
@@ -140,10 +136,10 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
                 {
                   backgroundColor:
                     bms?.isCharging
-                      ? '#ECFDF5'
+                      ? colors.successBg
                       : bms?.isDischarging
-                      ? '#EFF6FF'
-                      : '#F1F5F9',
+                      ? colors.infoBg
+                      : colors.surfaceAlt,
                 },
               ]}
             >
@@ -160,8 +156,8 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
                   bms?.isCharging
                     ? EMERALD
                     : bms?.isDischarging
-                    ? '#2563EB'
-                    : '#64748B'
+                    ? colors.info
+                    : colors.textMuted
                 }
               />
               <Text
@@ -172,8 +168,8 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
                       bms?.isCharging
                         ? EMERALD
                         : bms?.isDischarging
-                        ? '#2563EB'
-                        : '#64748B',
+                        ? colors.info
+                        : colors.textMuted,
                   },
                 ]}
               >
@@ -230,7 +226,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
             label="PACK VOLTAGE"
             val={`${voltage} V`}
             sub="Nominal 52V"
-            color="#6366F1"
+            color={colors.violet}
           />
           <MetricTile
             icon="pulse-outline"
@@ -251,7 +247,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
             label="ACTIVE POWER"
             val={`${powerWatts} W`}
             sub="Realtime Wattage"
-            color="#8B5CF6"
+            color={colors.violet}
           />
         </Animated.View>
 
@@ -273,7 +269,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
               </Text>
             </View>
             <View style={styles.cellDeltaPill}>
-              <Ionicons name="git-compare-outline" size={13} color="#059669" />
+              <Ionicons name="git-compare-outline" size={13} color={colors.success} />
               <Text style={styles.cellDeltaText}>Δ {voltDiffMv}mV</Text>
             </View>
           </View>
@@ -303,7 +299,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
                       styles.cellBarFill,
                       { width: `${cell.pct}%` },
                       cell.isMax
-                        ? { backgroundColor: '#8B5CF6' }
+                        ? { backgroundColor: colors.violet }
                         : cell.isMin
                         ? { backgroundColor: '#0284C7' }
                         : { backgroundColor: EMERALD },
@@ -376,7 +372,7 @@ export default function BmsScreen({ onBack, defaultBatteryId }) {
                       <Ionicons
                         name="battery-charging"
                         size={18}
-                        color={isSelected ? '#FFFFFF' : PURPLE}
+                        color={isSelected ? colors.white : PURPLE}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -425,7 +421,7 @@ function ProtectionRow({ title, status, ok }) {
       <View style={{ flex: 1 }}>
         <Text style={styles.protTitle}>{title}</Text>
       </View>
-      <Text style={[styles.protStatus, { color: ok ? '#059669' : ROSE }]}>
+      <Text style={[styles.protStatus, { color: ok ? colors.success : ROSE }]}>
         {status}
       </Text>
     </View>
@@ -435,7 +431,7 @@ function ProtectionRow({ title, status, ok }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
   },
   header: {
     paddingHorizontal: 16,
@@ -443,15 +439,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: colors.surfaceAlt,
   },
   back: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -499,19 +495,19 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroCard: {
     marginHorizontal: 16,
     marginTop: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 22,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
+    borderColor: colors.border,
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 10,
@@ -529,7 +525,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
   },
   packIdText: {
     fontSize: 12,
@@ -562,7 +558,7 @@ const styles = StyleSheet.create({
   },
   socSubtitle: {
     fontSize: 12.5,
-    color: '#64748B',
+    color: colors.textMuted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -570,14 +566,14 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 18,
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   gaugeTrack: {
     marginTop: 16,
     height: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -594,11 +590,11 @@ const styles = StyleSheet.create({
   },
   metricTile: {
     width: '48.5%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   metricTileTop: {
     flexDirection: 'row',
@@ -608,7 +604,7 @@ const styles = StyleSheet.create({
   metricLabel: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
     letterSpacing: 0.5,
   },
   metricVal: {
@@ -620,7 +616,7 @@ const styles = StyleSheet.create({
   metricSub: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSubtle,
     marginTop: 2,
   },
   faultBanner: {
@@ -629,9 +625,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.dangerBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: colors.dangerBorder,
     borderRadius: 14,
     padding: 12,
   },
@@ -644,11 +640,11 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 14,
     marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   cardHead: {
     flexDirection: 'row',
@@ -664,7 +660,7 @@ const styles = StyleSheet.create({
   cardSub: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 1,
   },
   cellDeltaPill: {
@@ -673,13 +669,13 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colors.successBg,
     borderRadius: 8,
   },
   cellDeltaText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#059669',
+    color: colors.success,
   },
   cellGrid: {
     flexDirection: 'row',
@@ -688,15 +684,15 @@ const styles = StyleSheet.create({
   },
   cellTile: {
     width: '31%',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 12,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   cellTileMax: {
-    borderColor: '#C4B5FD',
-    backgroundColor: '#F5F3FF',
+    borderColor: colors.violetSoft,
+    backgroundColor: colors.tint,
   },
   cellTileMin: {
     borderColor: '#BAE6FD',
@@ -710,13 +706,13 @@ const styles = StyleSheet.create({
   cellTileIndex: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   cellBadgeMax: {
     fontSize: 8,
     fontWeight: '900',
-    color: '#7C3AED',
-    backgroundColor: '#EDE9FE',
+    color: colors.violet,
+    backgroundColor: colors.tintStrong,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 4,
@@ -739,7 +735,7 @@ const styles = StyleSheet.create({
   cellBarTrack: {
     marginTop: 5,
     height: 4,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: colors.border,
     borderRadius: 2,
     overflow: 'hidden',
   },
@@ -774,19 +770,19 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 10,
     borderRadius: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   fleetRowSelected: {
-    backgroundColor: '#F5F3FF',
+    backgroundColor: colors.tint,
     borderColor: PURPLE,
   },
   fleetIconWrap: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -797,7 +793,7 @@ const styles = StyleSheet.create({
   },
   fleetPackMeta: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 1,
   },
   fleetPackSoc: {

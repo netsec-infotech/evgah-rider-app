@@ -1,14 +1,7 @@
+import { colors } from '../theme';
 import React, { useCallback, useEffect, useState, useMemo } from 'react';
-import {
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../theme/Text';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,11 +10,13 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, getStoredRider, last10, shortDate } from '../services/api';
+import { rideReceiptRef } from '../utils/receipt';
 import { VEHICLE_RANGE } from '../utils/vehicleRange';
+import { Loading, StateView, TabBar, useCompact } from '../components/ui';
 
 const BRAND_PURPLE = '#240B4C';
-const BRAND_PURPLE_ACCENT = '#5B21B6';
-const BRAND_VIOLET = '#7C3AED';
+const BRAND_PURPLE_ACCENT = colors.accent;
+const BRAND_VIOLET = colors.violet;
 
 const IMAGES = {
   mink: require('../assets/home/vehicle-mink.png'),
@@ -31,15 +26,15 @@ const IMAGES = {
 };
 
 const CITY_SCOOTER_HERO = require('../assets/home/vehicle-city.png');
-const EMPTY_ART = require('../assets/home/no-bookings.png');
+const EMPTY_ART = require('../assets/rides/no-rides.png');
 
 function artFor(name) {
   const value = String(name || '').toLowerCase();
-  if (value.includes('mink')) return { image: IMAGES.mink, tint: '#F5F3FF', line: 'Smooth city miles' };
-  if (value.includes('City')) return { image: IMAGES.city, tint: '#F5F3FF', line: 'Power for every route' };
+  if (value.includes('mink')) return { image: IMAGES.mink, tint: colors.tint, line: 'Smooth city miles' };
+  if (value.includes('city')) return { image: IMAGES.city, tint: colors.tint, line: 'Power for every route' };
   if (value.includes('fly')) return { image: IMAGES.fly, tint: '#EEF2FF', line: 'Light for every day' };
   if (value.includes('pro')) return { image: IMAGES.pro, tint: '#FFF7ED', line: 'Built for longer rides' };
-  return { image: IMAGES.city, tint: '#F5F3FF', line: 'Quiet across town' };
+  return { image: IMAGES.city, tint: colors.tint, line: 'Quiet across town' };
 }
 
 function rideStatus(item) {
@@ -102,7 +97,7 @@ function formatRentalTime(timeStr, dateStr) {
       return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
     }
   }
-  return '10:00 AM';
+  return '';
 }
 
 function mapRide(item) {
@@ -121,37 +116,38 @@ function mapRide(item) {
   );
 
   return {
-    id: item.reservation_id || item.id,
+    id: item.reservation_id || item.ride_id || item.id,
+    receiptRef: rideReceiptRef(item, item.id),
     status,
     statusLabel,
     vehicle: item.vehicle_model || item.evegah_model_name || 'Evegah City',
     vehicleNumber: item.vehicle_number || item.vehicle_id || null,
     batteryId: item.battery_id || null,
-    batteryPct: item.battery_pct ? Math.round(item.battery_pct) : 88,
+    batteryPct: item.battery_pct ? Math.round(item.battery_pct) : null,
     isAssigned: Boolean(item.vehicle_number && item.vehicle_number !== '—' && item.vehicle_number !== 'EV-DEFAULT'),
     line: art.line,
     tint: art.tint,
     image: art.image,
-    pickup: item.pickup_zone || item.pickup_location || 'Gotri',
-    drop: item.drop_zone || item.drop_location || item.pickup_zone || 'Manjalpur',
+    pickup: item.pickup_zone || item.pickup_location || item.zone || '—',
+    drop: item.drop_zone || item.drop_location || item.pickup_zone || item.zone || '—',
     pickupDate: pDate,
     pickupTime: pTime,
-    pickupWhen: `${pDate} · ${pTime}`,
+    pickupWhen: [pDate, pTime].filter(Boolean).join(' · '),
     dropDate: dDate,
     dropTime: dTime,
-    dropWhen: `${dDate} · ${dTime}`,
+    dropWhen: [dDate, dTime].filter(Boolean).join(' · '),
     rawDate: item.start_date || item.pickup_date || item.rental_start_date || item.created_at,
     rawCreatedAt: item.created_at || item.start_date || item.pickup_date || new Date().toISOString(),
     span: item.package_type || 'Daily',
-    distance: item.distance_km ? `${item.distance_km} km` : '14.2 km',
+    distance: item.distance_km ? `${item.distance_km} km` : '',
     range: VEHICLE_RANGE,
-    topSpeed: item.top_speed ? `${item.top_speed} km/h` : (item.topSpeed || '45 km/h'),
-    battery: item.battery_pct ? `${Math.round(item.battery_pct)}%` : '92%',
+    topSpeed: item.top_speed ? `${item.top_speed} km/h` : (item.topSpeed || ''),
+    battery: item.battery_pct ? `${Math.round(item.battery_pct)}%` : '',
     plan: item.package_type || 'Daily',
-    fare: Number(item.fare != null ? item.fare : (item.total_amount != null ? item.total_amount : 199)),
+    fare: Number(item.fare != null ? item.fare : (item.total_amount != null ? item.total_amount : 0)),
     deposit: Number(rawDep),
     depositBack: String(item.deposit_status || '').toLowerCase().includes('return'),
-    method: item.payment_mode || item.payment_method || 'UPI',
+    method: item.payment_mode || item.payment_method || '',
     raw: item,
   };
 }
@@ -173,75 +169,30 @@ const DASHBOARD_STATS = [
 
 const STATUS_RANK = { ongoing: 0, upcoming: 1, completed: 2, cancelled: 3 };
 
-const DEFAULT_RIDES = [
-  {
-    id: 'EVG141026',
-    status: 'upcoming',
-    statusLabel: 'In Process',
-    vehicle: 'Evegah Mink',
-    line: 'Smooth city miles',
-    tint: '#F3E8FF',
-    image: require('../assets/home/vehicle-mink.png'),
-    pickup: 'Gotri Zone',
-    drop: 'Manjalpur Station',
-    pickupWhen: '14 Oct · 10:00 AM',
-    dropWhen: '14 Oct · 06:00 PM',
-    span: '8 hr',
-    distance: '—',
-    battery: '100%',
-    plan: 'Daily Pass',
-    fare: 199,
-    deposit: 250,
-    depositBack: false,
-    method: 'UPI',
-  },
-  {
-    id: 'EVG121026',
-    status: 'completed',
-    statusLabel: 'Completed',
-    vehicle: 'Evegah CIty',
-    line: 'Power for every route',
-    tint: '#EEF2FF',
-    image: require('../assets/home/vehicle-city.png'),
-    pickup: 'Alkapuri Zone',
-    drop: 'Vasna Road Zone',
-    pickupWhen: '12 Oct · 06:20 PM',
-    dropWhen: '12 Oct · 09:30 PM',
-    span: '3 hr',
-    distance: '18.4 km',
-    battery: '64%',
-    plan: 'Hourly',
-    fare: 146,
-    deposit: 250,
-    depositBack: true,
-    method: 'UPI',
-  },
-];
-
 const STATUS_THEME = {
   ongoing: {
-    bg: '#ECFDF5',
-    border: '#A7F3D0',
+    bg: colors.successBg,
+    border: colors.successBorder,
     text: '#047857',
-    dot: '#16A34A',
+    dot: colors.success,
   },
   upcoming: {
     bg: '#FEFCE8',
-    border: '#FDE68A',
+    border: colors.warningBorder,
     text: '#A16207',
     dot: '#EAB308',
   },
   completed: {
-    bg: '#EFF6FF',
-    border: '#BFDBFE',
-    text: '#1D4ED8',
-    dot: '#2563EB',
+    bg: colors.infoBg,
+    border: colors.infoBorder,
+    text: colors.infoStrong,
+    dot: colors.info,
   },
   cancelled: {
-    bg: '#FEF2F2',
-    border: '#FECACA',
-    text: '#B91C1C',
-    dot: '#DC2626',
+    bg: colors.dangerBg,
+    border: colors.dangerBorder,
+    text: colors.dangerStrong,
+    dot: colors.danger,
   },
 };
 
@@ -258,6 +209,8 @@ export default function MyRidesScreen({
   const [query, setQuery] = useState('');
   const [rides, setRides] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadState, setLoadState] = useState({ status: 'loading', error: '' });
+  const compact = useCompact();
 
   const fetchRides = useCallback(async () => {
     let mobile = last10(phone);
@@ -267,7 +220,10 @@ export default function MyRidesScreen({
         mobile = last10(stored?.mobile || stored?.phone);
       } catch (_) {}
     }
-    if (!mobile) return;
+    if (!mobile) {
+      setLoadState({ status: 'error', error: 'Sign in again to see your rides.' });
+      return;
+    }
     try {
       const body = await apiGet(`/reservations?mobile=${mobile}&limit=50`, { forceRefresh: true });
       const seenBookings = new Set();
@@ -331,8 +287,8 @@ export default function MyRidesScreen({
               status: 'Active Ride',
               vehicle_number: ar.vehicle_id || ar.registration_number,
               battery_id: ar.battery_id,
-              fare: ar.rent || ar.total_amount || 199,
-              deposit: ar.deposit || 250,
+              fare: ar.rent || ar.total_amount || 0,
+              deposit: ar.deposit || 0,
               package_type: ar.package_name || ar.package_type || 'Daily Pass',
             },
             ...list,
@@ -362,8 +318,13 @@ export default function MyRidesScreen({
         });
 
         setRides(singleActiveRides);
+      } else {
+        setRides([]);
       }
-    } catch (_) {}
+      setLoadState({ status: 'ready', error: '' });
+    } catch (err) {
+      setLoadState({ status: 'error', error: err?.message || 'Could not load your rides.' });
+    }
   }, [phone]);
 
   useEffect(() => {
@@ -458,7 +419,7 @@ export default function MyRidesScreen({
       {/* Pinned Hero Header Banner & Search/Filter Bar */}
       <View style={styles.fixedHeaderArea}>
         <LinearGradient
-          colors={['#120529', '#250952', '#3B0F7A']}
+          colors={[colors.primaryDeep, colors.primaryDark, colors.primaryMid]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.heroHeader, { paddingTop: insets.top + 10 }]}
@@ -480,7 +441,7 @@ export default function MyRidesScreen({
                 style={styles.latestQuickBtn}
               >
                 <Text style={styles.latestQuickText}>Latest Ride</Text>
-                <Ionicons name="arrow-up-right-box-outline" size={14} color="#E9D5FF" />
+                <Ionicons name="arrow-up-right-box-outline" size={14} color={colors.onPrimarySoft} />
               </Pressable>
             )}
           </View>
@@ -488,21 +449,23 @@ export default function MyRidesScreen({
           {/* Hero Content + Scooter Artwork */}
           <View style={styles.heroMainRow}>
             <View style={styles.heroTextCol}>
-              <Text style={styles.heroTitle}>Every ride,in {'\n'}one place.</Text>
-              <Text style={styles.heroSubtitle}>
-                Track routes, battery stats, invoices & security deposits.
-              </Text>
+              <Text style={styles.heroTitle}>My Rides</Text>
+              {compact ? null : (
+                <Text style={styles.heroSubtitle} numberOfLines={1}>
+                  Track your rides, receipts and deposits.
+                </Text>
+              )}
             </View>
 
             <Image
               source={CITY_SCOOTER_HERO}
-              style={styles.heroScooter}
+              style={[styles.heroScooter, compact && { height: 40, width: 56 }]}
               contentFit="contain"
             />
           </View>
 
           {/* Unified Glass Telemetry Strip */}
-          <View style={styles.glassSummaryBar}>
+          <View style={[styles.glassSummaryBar, compact && { marginTop: 6, paddingVertical: 4 }]}>
             {DASHBOARD_STATS.map((stat, idx) => (
               <React.Fragment key={stat.id}>
                 {idx > 0 ? <View style={styles.glassStatDivider} /> : null}
@@ -527,17 +490,17 @@ export default function MyRidesScreen({
         <View style={styles.floatingSearchWrap}>
           <View style={styles.searchRow}>
             <View style={styles.searchBar}>
-              <Ionicons name="search" size={19} color="#64748B" />
+              <Ionicons name="search" size={19} color={colors.textMuted} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search by vehicle, zone or ID..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textSubtle}
                 style={styles.searchInput}
               />
               {query.length > 0 ? (
                 <Pressable hitSlop={10} onPress={() => setQuery('')}>
-                  <Ionicons name="close-circle" size={19} color="#94A3B8" />
+                  <Ionicons name="close-circle" size={19} color={colors.textSubtle} />
                 </Pressable>
               ) : (
                 <View style={styles.searchShortcutBadge}>
@@ -557,7 +520,7 @@ export default function MyRidesScreen({
               <Ionicons
                 name={hasActiveCustomFilter ? 'funnel' : 'funnel-outline'}
                 size={19}
-                color={hasActiveCustomFilter ? '#FFFFFF' : BRAND_PURPLE_ACCENT}
+                color={hasActiveCustomFilter ? colors.white : BRAND_PURPLE_ACCENT}
               />
               {hasActiveCustomFilter && (
                 <View style={styles.filterActiveBadge}>
@@ -572,7 +535,7 @@ export default function MyRidesScreen({
       {/* Scrollable Rides List - Pull to refresh happens directly below the fixed search bar */}
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingTop: 8 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: 8, paddingBottom: insets.bottom + 120 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -581,7 +544,7 @@ export default function MyRidesScreen({
             onRefresh={onRefresh}
             tintColor={BRAND_VIOLET}
             colors={[BRAND_VIOLET, BRAND_PURPLE]}
-            progressBackgroundColor="#FFFFFF"
+            progressBackgroundColor={colors.white}
           />
         }
       >
@@ -604,7 +567,7 @@ export default function MyRidesScreen({
                   <Ionicons
                     name={item.icon}
                     size={15}
-                    color={active ? '#FFFFFF' : STATUS_THEME[item.id]?.dot || '#64748B'}
+                    color={active ? colors.white : STATUS_THEME[item.id]?.dot || colors.textMuted}
                   />
                   <Text
                     style={[
@@ -711,19 +674,23 @@ export default function MyRidesScreen({
                           {/* Mini Telemetry Specs */}
                           <View style={styles.telemetryPillsRow}>
                             <View style={styles.telemetryChip}>
-                              <Ionicons name="time-outline" size={12} color="#64748B" />
+                              <Ionicons name="time-outline" size={12} color={colors.textMuted} />
                               <Text style={styles.telemetryChipText}>{ride.span}</Text>
                             </View>
-                            <View style={styles.telemetryChip}>
-                              <Ionicons name="navigate-outline" size={12} color="#64748B" />
-                              <Text style={styles.telemetryChipText}>{ride.distance}</Text>
-                            </View>
-                            <View style={styles.telemetryChip}>
-                              <Ionicons name="battery-charging-outline" size={12} color="#16A34A" />
-                              <Text style={[styles.telemetryChipText, { color: '#15803D' }]}>
-                                {ride.battery}
-                              </Text>
-                            </View>
+                            {ride.distance ? (
+                              <View style={styles.telemetryChip}>
+                                <Ionicons name="navigate-outline" size={12} color={colors.textMuted} />
+                                <Text style={styles.telemetryChipText}>{ride.distance}</Text>
+                              </View>
+                            ) : null}
+                            {ride.battery ? (
+                              <View style={styles.telemetryChip}>
+                                <Ionicons name="battery-charging-outline" size={12} color={colors.success} />
+                                <Text style={[styles.telemetryChipText, { color: colors.successStrong }]}>
+                                  {ride.battery}
+                                </Text>
+                              </View>
+                            ) : null}
                           </View>
                         </View>
                       </View>
@@ -766,7 +733,7 @@ export default function MyRidesScreen({
 
                       {ride.status === 'upcoming' && (
                         <View style={styles.kycPendingBanner}>
-                          <Ionicons name="shield-checkmark" size={13} color="#6D28D9" />
+                          <Ionicons name="shield-checkmark" size={13} color={colors.accent} />
                           <Text style={styles.kycPendingBannerText}>
                             Physical KYC & Vehicle Handover Pending at Station
                           </Text>
@@ -787,7 +754,7 @@ export default function MyRidesScreen({
                           </View>
                           <View style={styles.activeRideOpenBtn}>
                             <Text style={styles.activeRideOpenBtnText}>Resume Ride</Text>
-                            <Ionicons name="arrow-forward" size={13} color="#FFFFFF" />
+                            <Ionicons name="arrow-forward" size={13} color={colors.white} />
                           </View>
                         </View>
                       )}
@@ -802,10 +769,12 @@ export default function MyRidesScreen({
                       {/* Card Footer: Payment & Deposit Status + Total Fare */}
                       <View style={styles.cardFooter}>
                         <View style={styles.footerLeftCol}>
-                          <View style={styles.paymentMethodBadge}>
-                            <Ionicons name="card-outline" size={13} color="#475569" />
-                            <Text style={styles.paymentMethodText}>{ride.method}</Text>
-                          </View>
+                          {ride.method ? (
+                            <View style={styles.paymentMethodBadge}>
+                              <Ionicons name="card-outline" size={13} color={colors.textBody} />
+                              <Text style={styles.paymentMethodText}>{ride.method}</Text>
+                            </View>
+                          ) : null}
                           <View
                             style={[
                               styles.depositBadge,
@@ -817,12 +786,12 @@ export default function MyRidesScreen({
                             <Ionicons
                               name={ride.depositBack ? 'shield-checkmark-outline' : 'lock-closed-outline'}
                               size={12}
-                              color={ride.depositBack ? '#15803D' : '#B45309'}
+                              color={ride.depositBack ? colors.successStrong : colors.warningStrong}
                             />
                             <Text
                               style={[
                                 styles.depositBadgeText,
-                                { color: ride.depositBack ? '#15803D' : '#B45309' },
+                                { color: ride.depositBack ? colors.successStrong : colors.warningStrong },
                               ]}
                             >
                               {ride.depositBack
@@ -847,21 +816,34 @@ export default function MyRidesScreen({
                 );
               })
             ) : (
-              <Animated.View entering={cardEnter(0)} style={styles.emptyCard}>
-                <View style={styles.emptyArtCircle}>
+              loadState.status === 'loading' ? (
+                <Loading label="Loading your rides…" />
+              ) : loadState.status === 'error' ? (
+                <StateView
+                  tone="error"
+                  icon="cloud-offline-outline"
+                  title="Couldn't load rides"
+                  message={loadState.error}
+                  action="Try again"
+                  onAction={() => { setLoadState({ status: 'loading', error: '' }); fetchRides(); }}
+                />
+              ) : (
+                <Animated.View entering={cardEnter(0)} style={styles.emptyCard}>
                   <Image source={EMPTY_ART} style={styles.emptyArt} contentFit="contain" />
-                </View>
-                <Text style={styles.emptyTitle}>
-                  No {filter !== 'all' ? filter : ''} rides found
-                </Text>
-                <Text style={styles.emptySubtitle}>
-                  We couldn't find any bookings matching your current filter or search criteria.
-                </Text>
-                <Pressable onPress={reset} style={styles.resetButton}>
-                  <Ionicons name="refresh-outline" size={16} color="#FFFFFF" />
-                  <Text style={styles.resetButtonText}>Show All Bookings</Text>
-                </Pressable>
-              </Animated.View>
+                  <Text style={styles.emptyTitle}>
+                    {rides.length ? 'No matching rides' : 'No rides yet'}
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    {rides.length
+                      ? 'Try a different filter or search.'
+                      : 'Book your first Evegah ride and it will show up here.'}
+                  </Text>
+                  <Pressable onPress={rides.length ? reset : onOpenHome} style={styles.resetButton}>
+                    <Ionicons name={rides.length ? 'refresh-outline' : 'flash-outline'} size={16} color={colors.white} />
+                    <Text style={styles.resetButtonText}>{rides.length ? 'Show all rides' : 'Book a ride'}</Text>
+                  </Pressable>
+                </Animated.View>
+              )
             )}
           </View>
         </View>
@@ -875,7 +857,7 @@ export default function MyRidesScreen({
         onRequestClose={() => setFilterModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setFilterModalOpen(false)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setFilterModalOpen(false)} />
           <View style={[styles.filterSheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
             <View style={styles.filterSheetHeader}>
               <View>
@@ -883,7 +865,7 @@ export default function MyRidesScreen({
                 <Text style={styles.filterSheetSub}>Order by date, price, or recency</Text>
               </View>
               <Pressable hitSlop={8} onPress={() => setFilterModalOpen(false)}>
-                <Ionicons name="close-circle" size={24} color="#94A3B8" />
+                <Ionicons name="close-circle" size={24} color={colors.textSubtle} />
               </Pressable>
             </View>
 
@@ -903,7 +885,7 @@ export default function MyRidesScreen({
                   <Ionicons
                     name={opt.icon}
                     size={16}
-                    color={sortBy === opt.id ? BRAND_VIOLET : '#64748B'}
+                    color={sortBy === opt.id ? BRAND_VIOLET : colors.textMuted}
                   />
                   <Text style={[styles.filterOptionText, sortBy === opt.id && styles.filterOptionTextActive]}>
                     {opt.label}
@@ -956,41 +938,7 @@ export default function MyRidesScreen({
         </View>
       </Modal>
 
-      {/* Modern Docked Bottom Navigation */}
-      <View style={[styles.tabBarWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <View style={styles.tabBar}>
-          <Pressable style={styles.tabItem} onPress={onOpenHome}>
-            <Ionicons name="home-outline" size={21} color="#94A3B8" />
-            <Text style={styles.tabLabel}>Home</Text>
-          </Pressable>
-
-          <Pressable style={styles.tabItem}>
-            <View style={styles.activeTabIndicator} />
-            <Ionicons name="bicycle" size={22} color={BRAND_PURPLE_ACCENT} />
-            <Text style={[styles.tabLabel, styles.tabLabelActive]}>My Rides</Text>
-          </Pressable>
-
-          <Pressable style={styles.scanTabItem} onPress={onOpenScan}>
-            <LinearGradient
-              colors={['#6D28D9', '#4C1D95']}
-              style={styles.scanFloatingBtn}
-            >
-              <Ionicons name="qr-code-outline" size={24} color="#FFFFFF" />
-            </LinearGradient>
-            <Text style={styles.scanTabLabel}>Scan</Text>
-          </Pressable>
-
-          <Pressable style={styles.tabItem} onPress={onOpenWallet}>
-            <Ionicons name="wallet-outline" size={21} color="#94A3B8" />
-            <Text style={styles.tabLabel}>Wallet</Text>
-          </Pressable>
-
-          <Pressable style={styles.tabItem} onPress={onOpenProfile}>
-            <Ionicons name="person-outline" size={21} color="#94A3B8" />
-            <Text style={styles.tabLabel}>Profile</Text>
-          </Pressable>
-        </View>
-      </View>
+      <TabBar active="rides" handlers={{ home: onOpenHome, scan: onOpenScan, wallet: onOpenWallet, profile: onOpenProfile }} />
     </View>
   );
 }
@@ -998,7 +946,7 @@ export default function MyRidesScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F4F6FB',
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,
@@ -1013,13 +961,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 600,
-    backgroundColor: '#120529',
+    backgroundColor: colors.primaryDeep,
   },
 
   /* Hero Header */
   heroHeader: {
     paddingHorizontal: 20,
-    paddingBottom: 42,
+    paddingBottom: 36,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     overflow: 'hidden',
@@ -1047,7 +995,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 8,
   },
   kickerPill: {
     flexDirection: 'row',
@@ -1069,7 +1017,7 @@ const styles = StyleSheet.create({
   topKicker: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#F3E8FF',
+    color: colors.tintStrong,
     letterSpacing: 1.1,
   },
   latestQuickBtn: {
@@ -1084,34 +1032,34 @@ const styles = StyleSheet.create({
   latestQuickText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#E9D5FF',
+    color: colors.onPrimarySoft,
   },
   heroMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 10,
   },
   heroTextCol: {
     flex: 1,
     paddingRight: 8,
   },
   heroTitle: {
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: colors.white,
     letterSpacing: -0.5,
-    lineHeight: 34,
+    lineHeight: 28,
   },
   heroSubtitle: {
-    marginTop: 8,
+    marginTop: 2,
     fontSize: 13,
     color: 'rgba(255, 255, 255, 0.74)',
     lineHeight: 19,
   },
   heroScooter: {
-    width: 142,
-    height: 138,
+    width: 72,
+    height: 56,
     marginRight: -10,
   },
 
@@ -1123,7 +1071,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
-    paddingVertical: 13,
+    paddingVertical: 8,
     paddingHorizontal: 8,
   },
   glassStatItem: {
@@ -1138,7 +1086,7 @@ const styles = StyleSheet.create({
   glassStatValue: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: colors.white,
   },
   glassStatDot: {
     width: 8,
@@ -1160,7 +1108,7 @@ const styles = StyleSheet.create({
   /* Pinned Fixed Header Area */
   fixedHeaderArea: {
     zIndex: 20,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
   },
 
   /* Floating Search Bar + Filter Button */
@@ -1178,13 +1126,13 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     paddingHorizontal: 14,
     height: 52,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderColor: colors.border,
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.07,
     shadowRadius: 16,
@@ -1194,12 +1142,12 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderColor: colors.border,
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.07,
     shadowRadius: 16,
@@ -1214,7 +1162,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: '#EF4444',
+    backgroundColor: colors.danger,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -1222,10 +1170,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: colors.white,
   },
   filterActiveBadgeText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 9.5,
     fontWeight: '900',
   },
@@ -1234,13 +1182,13 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     fontSize: 13.5,
     fontWeight: '600',
-    color: '#0F172A',
+    color: colors.text,
   },
   searchShortcutBadge: {
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: '#F5F3FF',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1252,12 +1200,12 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   filterSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 18,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
     shadowRadius: 20,
@@ -1269,22 +1217,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: colors.surfaceAlt,
   },
   filterSheetTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.text,
   },
   filterSheetSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 2,
   },
   filterSectionTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
     letterSpacing: 0.8,
     marginTop: 16,
     marginBottom: 8,
@@ -1298,20 +1246,20 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     gap: 10,
   },
   filterOptionRowActive: {
-    backgroundColor: '#F5F3FF',
-    borderColor: '#DDD6FE',
+    backgroundColor: colors.tint,
+    borderColor: colors.tintBorder,
   },
   filterOptionText: {
     flex: 1,
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: colors.textSecondary,
   },
   filterOptionTextActive: {
     fontWeight: '800',
@@ -1326,9 +1274,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   filterGridItemActive: {
     backgroundColor: BRAND_VIOLET,
@@ -1337,10 +1285,10 @@ const styles = StyleSheet.create({
   filterGridText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#475569',
+    color: colors.textBody,
   },
   filterGridTextActive: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontWeight: '800',
   },
   filterActionsRow: {
@@ -1353,14 +1301,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 13,
     borderRadius: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterResetBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textBody,
   },
   filterApplyBtn: {
     flex: 2,
@@ -1373,7 +1321,7 @@ const styles = StyleSheet.create({
   filterApplyBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
 
   /* Body Container */
@@ -1391,12 +1339,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   filterChipActive: {
     backgroundColor: BRAND_PURPLE,
@@ -1410,13 +1358,13 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textBody,
   },
   filterChipTextActive: {
-    color: '#FFFFFF',
+    color: colors.white,
   },
   filterBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     paddingHorizontal: 6.5,
     paddingVertical: 1.5,
     borderRadius: 8,
@@ -1427,10 +1375,10 @@ const styles = StyleSheet.create({
   filterBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   filterBadgeTextActive: {
-    color: '#FFFFFF',
+    color: colors.white,
   },
 
   /* List Section Header */
@@ -1444,7 +1392,7 @@ const styles = StyleSheet.create({
   listSectionTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#1E293B',
+    color: colors.textStrong,
     letterSpacing: -0.2,
   },
   clearFilterLink: {
@@ -1461,12 +1409,12 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   rideCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E8EDF5',
-    shadowColor: '#0F172A',
+    borderColor: colors.borderSoft,
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 12,
@@ -1492,14 +1440,14 @@ const styles = StyleSheet.create({
   bookingIdText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#64748B',
+    color: colors.textMuted,
     letterSpacing: 0.4,
   },
   metaDot: {
     width: 3.5,
     height: 3.5,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: colors.borderStrong,
     marginHorizontal: 7,
   },
   planTypeText: {
@@ -1550,13 +1498,13 @@ const styles = StyleSheet.create({
   vehicleName: {
     fontSize: 17.5,
     fontWeight: '900',
-    color: '#0F172A',
+    color: colors.text,
     letterSpacing: -0.2,
   },
   vehicleTagline: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#64748B',
+    color: colors.textMuted,
     marginTop: 1,
     marginBottom: 8,
   },
@@ -1569,9 +1517,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3.5,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 8,
@@ -1579,16 +1527,16 @@ const styles = StyleSheet.create({
   telemetryChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textBody,
   },
 
   /* Route Container */
   routeContainer: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 16,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.surfaceAlt,
   },
   routeStopRow: {
     flexDirection: 'row',
@@ -1609,7 +1557,7 @@ const styles = StyleSheet.create({
   routeVerticalLine: {
     width: 1.5,
     flex: 1,
-    backgroundColor: '#DDD6FE',
+    backgroundColor: colors.tintBorder,
     marginVertical: 3,
   },
   dropSquare: {
@@ -1617,8 +1565,8 @@ const styles = StyleSheet.create({
     height: 9,
     borderRadius: 2.5,
     borderWidth: 2,
-    borderColor: '#0F172A',
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.text,
+    backgroundColor: colors.white,
   },
   routeStopContent: {
     flex: 1,
@@ -1633,21 +1581,21 @@ const styles = StyleSheet.create({
   routeZoneLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: colors.textSubtle,
     letterSpacing: 0.6,
   },
   routeTimeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textMuted,
   },
   kycPendingBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F5F3FF',
+    backgroundColor: colors.tint,
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: colors.tintBorder,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -1656,7 +1604,7 @@ const styles = StyleSheet.create({
   kycPendingBannerText: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#6D28D9',
+    color: colors.accent,
     flex: 1,
   },
 
@@ -1671,16 +1619,16 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#F4F6FB',
+    backgroundColor: colors.background,
     marginLeft: -8,
     borderWidth: 1,
-    borderColor: '#E8EDF5',
+    borderColor: colors.borderSoft,
   },
   ticketDashedLine: {
     flex: 1,
     height: 1,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
     borderStyle: 'dashed',
     marginHorizontal: 8,
   },
@@ -1688,10 +1636,10 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#F4F6FB',
+    backgroundColor: colors.background,
     marginRight: -8,
     borderWidth: 1,
-    borderColor: '#E8EDF5',
+    borderColor: colors.borderSoft,
   },
 
   /* Card Footer */
@@ -1709,7 +1657,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 8,
@@ -1717,7 +1665,7 @@ const styles = StyleSheet.create({
   paymentMethodText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textBody,
   },
   depositBadge: {
     flexDirection: 'row',
@@ -1731,7 +1679,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#DCFCE7',
   },
   depositBadgeHeld: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: colors.warningBg,
   },
   depositBadgeText: {
     fontSize: 11,
@@ -1745,19 +1693,19 @@ const styles = StyleSheet.create({
   fareLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: colors.textSubtle,
     textTransform: 'uppercase',
   },
   fareAmount: {
     fontSize: 19,
     fontWeight: '900',
-    color: '#0F172A',
+    color: colors.text,
   },
   cardArrowCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F5F3FF',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1765,36 +1713,23 @@ const styles = StyleSheet.create({
   /* Empty State */
   emptyCard: {
     alignItems: 'center',
-    paddingVertical: 38,
+    paddingVertical: 24,
     paddingHorizontal: 24,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  emptyArtCircle: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: '#F5F3FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
   },
   emptyArt: {
-    width: 115,
-    height: 115,
+    width: 240,
+    height: 180,
+    marginBottom: 12,
   },
   emptyTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
-    textTransform: 'capitalize',
+    color: colors.text,
   },
   emptySubtitle: {
     marginTop: 6,
     fontSize: 13,
-    color: '#64748B',
+    color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 19,
   },
@@ -1809,7 +1744,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   resetButtonText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -1824,13 +1759,13 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 26,
     paddingVertical: 8,
     paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderColor: colors.border,
+    shadowColor: colors.text,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.1,
     shadowRadius: 20,
@@ -1854,7 +1789,7 @@ const styles = StyleSheet.create({
   tabLabel: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: colors.textSubtle,
     marginTop: 3,
   },
   tabLabelActive: {
@@ -1874,7 +1809,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: -24,
     borderWidth: 3,
-    borderColor: '#FFFFFF',
+    borderColor: colors.white,
     shadowColor: BRAND_PURPLE_ACCENT,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
@@ -1884,7 +1819,7 @@ const styles = StyleSheet.create({
   scanTabLabel: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textBody,
     marginTop: 3,
   },
 
@@ -1893,10 +1828,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colors.successBg,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: colors.successBorder,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginTop: 10,
@@ -1915,12 +1850,12 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.successBright,
   },
   livePulseText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#059669',
+    color: colors.success,
     letterSpacing: 0.5,
   },
   activeRidePlateText: {
@@ -1932,7 +1867,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#059669',
+    backgroundColor: colors.success,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1940,6 +1875,6 @@ const styles = StyleSheet.create({
   activeRideOpenBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: colors.white,
   },
 });

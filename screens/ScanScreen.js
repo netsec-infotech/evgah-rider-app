@@ -1,5 +1,8 @@
+import { Hero, TabBar } from '../components/ui';
+import { layout, colors } from '../theme';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
@@ -7,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet, getStoredRider, last10 } from '../services/api';
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 
 export default function ScanScreen({
   onOpenHome,
@@ -82,25 +85,13 @@ export default function ScanScreen({
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
+      <Hero title="Scan to unlock" subtitle="Scan the QR code on the scooter to start your ride." />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
+        contentContainerStyle={[styles.content, { paddingTop: 16, paddingBottom: layout.tabBarSpace + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.head}>
-          <View style={styles.headCopy}>
-            <Text style={styles.title}>Scan to Unlock</Text>
-            <Text style={styles.subtitle}>
-              Scan the QR code on the scooter to unlock and start your ride.
-            </Text>
-          </View>
-          <Pressable style={styles.helpPill}>
-            <Ionicons name="help-circle-outline" size={16} color={PURPLE} />
-            <Text style={styles.helpText}>How it works?</Text>
-          </Pressable>
-        </View>
-
         {activeRide && (
           <Pressable style={styles.activeRideNotice} onPress={() => onOpenMyRide?.()}>
             <View style={styles.activeRideNoticeDot} />
@@ -110,7 +101,7 @@ export default function ScanScreen({
                 {activeRide.vehicle_number || activeRide.vehicle_id ? `Plate: ${activeRide.vehicle_number || activeRide.vehicle_id}` : 'EV ongoing ride'} · Tap to resume
               </Text>
             </View>
-            <Ionicons name="arrow-forward" size={16} color="#059669" />
+            <Ionicons name="arrow-forward" size={16} color={colors.success} />
           </Pressable>
         )}
 
@@ -123,7 +114,7 @@ export default function ScanScreen({
           <View style={[styles.corner, styles.cornerBL]} />
           <View style={[styles.corner, styles.cornerBR]} />
           <Pressable onPress={() => setFlashOn((on) => !on)} style={styles.flash}>
-            <Ionicons name={flashOn ? 'flash' : 'flash-outline'} size={20} color="#FFFFFF" />
+            <Ionicons name={flashOn ? 'flash' : 'flash-outline'} size={20} color={colors.white} />
           </Pressable>
           <Text style={styles.flashLabel}>Flashlight</Text>
         </Animated.View>
@@ -147,7 +138,7 @@ export default function ScanScreen({
         <Text style={styles.section}>Other options</Text>
         <Animated.View entering={cardEnter(2)} style={styles.optionRow}>
           <Pressable style={styles.optionCard}>
-            <View style={[styles.optionIcon, { backgroundColor: '#F3EEF8' }]}>
+            <View style={[styles.optionIcon, { backgroundColor: colors.tint }]}>
               <Ionicons name="keypad" size={18} color={PURPLE} />
             </View>
             <View style={styles.optionCopy}>
@@ -157,7 +148,7 @@ export default function ScanScreen({
             <Ionicons name="chevron-forward" size={16} color="#C4C4C8" />
           </Pressable>
           <Pressable onPress={onFindNearby} style={styles.optionCard}>
-            <View style={[styles.optionIcon, { backgroundColor: '#F3EEF8' }]}>
+            <View style={[styles.optionIcon, { backgroundColor: colors.tint }]}>
               <Ionicons name="location" size={18} color={PURPLE} />
             </View>
             <View style={styles.optionCopy}>
@@ -197,31 +188,7 @@ export default function ScanScreen({
         </Animated.View>
       </ScrollView>
 
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        <Pressable style={styles.tab} onPress={onOpenHome}>
-          <Ionicons name="home-outline" size={22} color="#8A8A8A" />
-          <Text style={styles.tabLabel}>Home</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={onOpenMyRide}>
-          <Ionicons name="bicycle-outline" size={22} color="#8A8A8A" />
-          <Text style={styles.tabLabel}>My Rides</Text>
-        </Pressable>
-        <Pressable style={styles.tab}>
-          <View style={styles.scanButton}>
-            <Ionicons name="scan-outline" size={26} color="#FFFFFF" />
-            <Ionicons name="qr-code" size={12} color="#FFFFFF" style={styles.scanQr} />
-          </View>
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Scan</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={onOpenWallet}>
-          <Ionicons name="wallet-outline" size={22} color="#8A8A8A" />
-          <Text style={styles.tabLabel}>Wallet</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={onOpenProfile}>
-          <Ionicons name="person-outline" size={22} color="#8A8A8A" />
-          <Text style={styles.tabLabel}>Profile</Text>
-        </Pressable>
-      </View>
+      <TabBar active="scan" handlers={{ home: onOpenHome, rides: onOpenMyRide, wallet: onOpenWallet, profile: onOpenProfile }} />
     </View>
   );
 }
@@ -229,7 +196,7 @@ export default function ScanScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F7F7F8',
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,
@@ -250,19 +217,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#161616',
+    color: colors.text,
   },
   subtitle: {
     marginTop: 6,
     fontSize: 14,
     lineHeight: 20,
-    color: '#8A8A8A',
+    color: colors.textMuted,
   },
   helpPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -347,7 +314,7 @@ const styles = StyleSheet.create({
   },
   secureCard: {
     marginTop: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     padding: 14,
     flexDirection: 'row',
@@ -360,7 +327,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -370,13 +337,13 @@ const styles = StyleSheet.create({
   secureTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1C1C1C',
+    color: colors.text,
   },
   secureSub: {
     marginTop: 2,
     fontSize: 12,
     lineHeight: 17,
-    color: '#8A8A8A',
+    color: colors.textMuted,
   },
   section: {
     marginTop: 20,
@@ -391,7 +358,7 @@ const styles = StyleSheet.create({
   },
   optionCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     padding: 12,
     borderWidth: 1,
@@ -411,12 +378,12 @@ const styles = StyleSheet.create({
   optionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#1C1C1C',
+    color: colors.text,
   },
   optionSub: {
     marginTop: 2,
     fontSize: 11,
-    color: '#8A8A8A',
+    color: colors.textMuted,
   },
   greenCard: {
     marginTop: 12,
@@ -452,7 +419,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-around',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: '#F0F0F0',
     paddingTop: 8,
@@ -464,7 +431,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 11,
-    color: '#8A8A8A',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   tabLabelActive: {
@@ -492,15 +459,15 @@ const styles = StyleSheet.create({
   },
   activeRideNotice: {
     marginBottom: 14,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colors.successBg,
     borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderWidth: 1.5,
-    borderColor: '#A7F3D0',
-    shadowColor: '#059669',
+    borderColor: colors.successBorder,
+    shadowColor: colors.success,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -510,7 +477,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.successBright,
   },
   activeRideNoticeTitle: {
     fontSize: 14,

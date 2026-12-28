@@ -1,17 +1,8 @@
+import { colors, fonts } from '../theme';
+import { Hero } from '../components/ui';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { Image } from 'expo-image';
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../theme/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,9 +10,8 @@ import Animated, { Easing, FadeInDown, LinearTransition } from 'react-native-rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { SUPPORT_EMAIL as EMAIL, SUPPORT_TOLL_FREE, callTollFree } from '../utils/support';
-const SUPPORT_ART = require('../assets/help/support-art.png');
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 
 const FAQS = [
   { q: 'How do I unlock a scooter?', a: 'Open Scan and tap the frame, or unlock a scooter next to you from Bluetooth.' },
@@ -90,44 +80,31 @@ export default function HelpScreen({ onBack }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable hitSlop={8} style={styles.back} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color="#1C1C1C" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Help & Support</Text>
-        <View style={styles.headerSide} />
-      </View>
+      <StatusBar style="light" />
+      <Hero kicker="Support" title="We're here to help" subtitle="Mon – Sun, 8:00 AM to 10:00 PM" onBack={onBack} />
 
       <ScrollView
+        style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
+        contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 28 }}
       >
-        <Animated.View entering={cardEnter(0)} style={styles.hero}>
-          <View style={styles.heroCopy}>
-            <Text style={styles.kicker}>SUPPORT</Text>
-            <Text style={styles.title}>We're here to help</Text>
-            <Text style={styles.subtitle}>Mon – Sun, 8:00 AM to 10:00 PM</Text>
-          </View>
-          <Image source={SUPPORT_ART} style={styles.heroArt} contentFit="contain" contentPosition="right" />
-        </Animated.View>
 
         <Pressable onPress={() => setChatOn(true)}>
           <LinearGradient
-            colors={['#7C3AED', '#6D28D9', '#5B21B6']}
+            colors={[colors.violet, colors.accent, colors.accent]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.live}
           >
             <View style={styles.liveIcon}>
-              <Ionicons name="chatbubble-ellipses" size={18} color="#FFFFFF" />
+              <Ionicons name="chatbubble-ellipses" size={18} color={colors.white} />
             </View>
             <View style={styles.liveCopy}>
               <Text style={styles.liveTitle}>Live chat</Text>
               <Text style={styles.liveText}>Talk with support about a ride</Text>
             </View>
-            <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </LinearGradient>
         </Pressable>
 
@@ -149,12 +126,12 @@ export default function HelpScreen({ onBack }) {
         </View>
 
         <View style={styles.searchWrap}>
-          <Ionicons name="search" size={16} color="#8A8496" />
+          <Ionicons name="search" size={16} color={colors.textMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search questions"
-            placeholderTextColor="#A39AAD"
+            placeholderTextColor={colors.textSubtle}
             style={styles.field}
           />
         </View>
@@ -175,7 +152,7 @@ export default function HelpScreen({ onBack }) {
                   <Pressable onPress={() => setOpen(on ? null : item.q)}>
                     <View style={styles.rowTop}>
                       <Text style={styles.question}>{item.q}</Text>
-                      <Ionicons name={on ? 'chevron-up' : 'chevron-down'} size={16} color="#8A8496" />
+                      <Ionicons name={on ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textMuted} />
                     </View>
                     {on ? (
                       <Animated.Text
@@ -202,12 +179,12 @@ export default function HelpScreen({ onBack }) {
       >
         <KeyboardAvoidingView
           style={styles.chatRoot}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <StatusBar style="light" />
           {/* Luxury Brand Purple Header */}
           <LinearGradient
-            colors={['#25084A', '#4A168C', '#6B21A8']}
+            colors={[colors.primaryDark, colors.primary, colors.accent]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[styles.chatHead, { paddingTop: Math.max(insets.top + 6, 20) }]}
@@ -217,7 +194,7 @@ export default function HelpScreen({ onBack }) {
               style={styles.chatBackBtn}
               onPress={() => setChatOn(false)}
             >
-              <Ionicons name="close" size={20} color="#FFFFFF" />
+              <Ionicons name="close" size={20} color={colors.white} />
             </Pressable>
 
             <View style={styles.chatHeadInfo}>
@@ -233,11 +210,12 @@ export default function HelpScreen({ onBack }) {
               style={styles.chatPhoneBtn}
               onPress={callTollFree}
             >
-              <Ionicons name="call" size={16} color="#FFFFFF" />
+              <Ionicons name="call" size={16} color={colors.white} />
             </Pressable>
           </LinearGradient>
 
           <ScrollView
+            style={{ flex: 1 }}
             contentContainerStyle={styles.thread}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -255,10 +233,10 @@ export default function HelpScreen({ onBack }) {
                 >
                   {!isMe ? (
                     <LinearGradient
-                      colors={['#4A168C', '#7C3AED']}
+                      colors={[colors.primary, colors.violet]}
                       style={styles.teamAvatar}
                     >
-                      <Ionicons name="shield-checkmark" size={14} color="#FFFFFF" />
+                      <Ionicons name="shield-checkmark" size={14} color={colors.white} />
                     </LinearGradient>
                   ) : null}
 
@@ -284,10 +262,10 @@ export default function HelpScreen({ onBack }) {
             {typing ? (
               <View style={[styles.msgRow, styles.msgRowTeam]}>
                 <LinearGradient
-                  colors={['#4A168C', '#7C3AED']}
+                  colors={[colors.primary, colors.violet]}
                   style={styles.teamAvatar}
                 >
-                  <Ionicons name="shield-checkmark" size={14} color="#FFFFFF" />
+                  <Ionicons name="shield-checkmark" size={14} color={colors.white} />
                 </LinearGradient>
                 <View style={[styles.bubble, styles.bubbleTeam, styles.typingBubble]}>
                   <Text style={styles.typing}>Concierge is typing…</Text>
@@ -322,7 +300,7 @@ export default function HelpScreen({ onBack }) {
               value={draft}
               onChangeText={setDraft}
               placeholder="Ask Evegah support anything…"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textSubtle}
               style={styles.composerField}
               onSubmitEditing={() => send(draft)}
             />
@@ -331,7 +309,7 @@ export default function HelpScreen({ onBack }) {
               onPress={() => send(draft)}
               disabled={!draft.trim()}
             >
-              <Ionicons name="send" size={16} color="#FFFFFF" />
+              <Ionicons name="send" size={16} color={colors.white} />
             </Pressable>
           </View>
         </KeyboardAvoidingView>
@@ -356,12 +334,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 17,
     fontWeight: '800',
   },
@@ -429,7 +407,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   liveTitle: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 16,
     fontWeight: '800',
   },
@@ -446,7 +424,7 @@ const styles = StyleSheet.create({
   },
   contact: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     padding: 14,
     gap: 8,
@@ -460,7 +438,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   contactTitle: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 15,
     fontWeight: '800',
   },
@@ -474,7 +452,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     height: 48,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -482,7 +460,7 @@ const styles = StyleSheet.create({
   },
   field: {
     flex: 1,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -496,13 +474,13 @@ const styles = StyleSheet.create({
   },
   list: {
     marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     paddingHorizontal: 14,
   },
   empty: {
     paddingVertical: 18,
-    color: '#8A8496',
+    color: colors.textMuted,
     textAlign: 'center',
   },
   row: {
@@ -519,13 +497,14 @@ const styles = StyleSheet.create({
   },
   question: {
     flex: 1,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 14,
     fontWeight: '700',
   },
   answer: {
     marginTop: 8,
-    color: '#6E6878',
+    fontFamily: fonts.regular,
+    color: colors.textMuted,
     fontSize: 13,
     lineHeight: 19,
   },
@@ -539,7 +518,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    shadowColor: '#25084A',
+    shadowColor: colors.primaryDark,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
@@ -564,7 +543,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chatTitle: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: -0.2,
@@ -573,7 +552,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#22C55E',
+    backgroundColor: colors.successBright,
   },
   chatSub: {
     marginTop: 2,
@@ -605,7 +584,7 @@ const styles = StyleSheet.create({
   chatDateText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#6B21A8',
+    color: colors.accent,
   },
   msgRow: {
     flexDirection: 'row',
@@ -634,11 +613,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   bubbleTeam: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopLeftRadius: 4,
     borderWidth: 1,
     borderColor: '#ECE8F7',
-    shadowColor: '#25084A',
+    shadowColor: colors.primaryDark,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
@@ -660,14 +639,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   bubbleTextMe: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontWeight: '500',
   },
   typingBubble: {
     paddingVertical: 8,
   },
   typing: {
-    color: '#7C3AED',
+    color: colors.violet,
     fontSize: 12,
     fontWeight: '600',
     fontStyle: 'italic',
@@ -679,7 +658,7 @@ const styles = StyleSheet.create({
   promptHeading: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#6B7280',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
     marginBottom: 8,
@@ -694,12 +673,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     borderRadius: 999,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderWidth: 1,
     borderColor: '#E3D7FA',
-    shadowColor: '#25084A',
+    shadowColor: colors.primaryDark,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
     shadowRadius: 3,
@@ -715,7 +694,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: '#ECE8F7',
   },
@@ -742,7 +721,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   sendDisabled: {
-    backgroundColor: '#C4B5FD',
+    backgroundColor: colors.violetSoft,
     shadowOpacity: 0,
   },
 });
