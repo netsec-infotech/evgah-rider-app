@@ -1610,29 +1610,51 @@ export default function HomeScreen({
   }, [calendarTriggerTick]);
 
   const [zoneFullData, setZoneFullData] = useState(null);
+  const currentSelectedZone = localZone || selectedZone || null;
+  const selectedZoneKey = `${currentSelectedZone?.id || ''}|${currentSelectedZone?.code || ''}|${currentSelectedZone?.name || ''}`;
 
   useEffect(() => {
-    if (effectiveZone) {
-      if (effectiveZone.pricing) {
-        setZoneFullData(effectiveZone);
-      } else {
-        apiGet('/zones')
-          .then((res) => {
-            const list = res?.data || (Array.isArray(res) ? res : []);
-            const targetName = (effectiveZone.name || effectiveZone.shortName || '').toLowerCase();
-            const found = list.find((z) => {
-              const zn = (z.name || '').toLowerCase();
-              const zl = (z.locality || '').toLowerCase();
-              return zn.includes(targetName) || targetName.includes(zn) || zl.includes(targetName) || targetName.includes(zl);
-            });
-            if (found) {
-              setZoneFullData(found);
-            }
-          })
-          .catch(() => {});
-      }
+    let active = true;
+    const targetZone = localZone || selectedZone || null;
+    if (!targetZone) {
+      setZoneFullData(null);
+      return;
     }
-  }, [effectiveZone]);
+    if (targetZone.pricing && (Array.isArray(targetZone.pricing.packages) || Array.isArray(targetZone.pricing.hourlyPricing) || Array.isArray(targetZone.pricing.minutePricing))) {
+      setZoneFullData(targetZone);
+      return;
+    }
+    // Clear previous zone's packages immediately so Gotri packages can NEVER bleed into another zone
+    setZoneFullData(null);
+    const rawTarget = (targetZone.name || targetZone.shortName || '').toLowerCase().trim();
+    const baseTarget = rawTarget.split(',')[0].trim();
+
+    apiGet('/zones', { forceRefresh: true })
+      .then((res) => {
+        if (!active) return;
+        const list = res?.data || (Array.isArray(res) ? res : []);
+        const found =
+          list.find((z) => targetZone.id && String(z.id) === String(targetZone.id)) ||
+          list.find((z) => targetZone.code && z.code && String(z.code).toLowerCase() === String(targetZone.code).toLowerCase()) ||
+          list.find((z) => {
+            const zn = (z.name || '').toLowerCase().trim();
+            return zn && (zn === baseTarget || zn === rawTarget);
+          }) ||
+          list.find((z) => {
+            const zn = (z.name || '').toLowerCase().trim();
+            return zn && baseTarget && (zn.includes(baseTarget) || baseTarget.includes(zn));
+          }) ||
+          list.find((z) => {
+            const zl = (z.locality || '').toLowerCase().trim();
+            return zl && zl === baseTarget;
+          });
+        if (found) {
+          setZoneFullData(found);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [selectedZoneKey]);
 
   const zonePricingTarget = zoneFullData || effectiveZone;
   const zonePackageOptions = useMemo(() => {
