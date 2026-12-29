@@ -230,24 +230,29 @@ export default function VehicleListScreen({
         );
       }
 
-      // Find active zone data
+      // Find active zone data (strip trailing ", <city>" before exact matching so Daman SF, Gotri, Moti Daman never conflict)
       const currentZoneName = (
         selectedZone?.name ||
         selectedZone?.shortName ||
         trip?.pickupName ||
-        'Gotri Zone'
+        ''
       ).toLowerCase().trim();
+      const currentZoneBase = currentZoneName.split(',')[0].trim();
 
       const zoneObj =
-        rawZones.find((z) => (z.name || '').toLowerCase().trim() === currentZoneName) ||
         rawZones.find((z) => selectedZone?.id && String(z.id) === String(selectedZone.id)) ||
+        rawZones.find((z) => selectedZone?.code && String(z.code).toLowerCase() === String(selectedZone.code).toLowerCase()) ||
         rawZones.find((z) => {
           const zName = (z.name || '').toLowerCase().trim();
-          return zName && (zName.includes(currentZoneName) || currentZoneName.includes(zName));
+          return zName && (zName === currentZoneBase || zName === currentZoneName);
+        }) ||
+        rawZones.find((z) => {
+          const zName = (z.name || '').toLowerCase().trim();
+          return zName && currentZoneBase && (zName.includes(currentZoneBase) || currentZoneBase.includes(zName));
         }) ||
         rawZones.find((z) => {
           const zLoc = (z.locality || '').toLowerCase().trim();
-          return zLoc && zLoc === currentZoneName;
+          return zLoc && zLoc === currentZoneBase;
         }) ||
         selectedZone ||
         rawZones[0];
@@ -311,11 +316,11 @@ export default function VehicleListScreen({
       setZonePackagesList(allZonePackages);
 
       // Extract vehicles assigned to this exact zone first (prevents Moti Daman <-> Daman SF mixing)
-      const targetZoneName = (zoneObj?.name || currentZoneName).toLowerCase().trim();
+      const targetZoneName = (zoneObj?.name || currentZoneBase).toLowerCase().trim();
       const matchedVehicles = rawVehicles.filter((v) => {
         if (!v.zone) return false;
         const vZone = v.zone.toLowerCase().trim();
-        return vZone === targetZoneName || vZone === currentZoneName;
+        return vZone === targetZoneName || vZone === currentZoneBase;
       });
       const finalMatchedVehicles = matchedVehicles.length > 0
         ? matchedVehicles
