@@ -214,20 +214,18 @@ export default function VehicleListScreen({
       const [modelsRes, zonesRes, vehiclesRes] = await Promise.all([
         apiGet('/vehicles/models').catch(() => null),
         apiGet('/zones').catch(() => null),
-        apiGet('/vehicles?status=Available').catch(() => null),
+        // Fetch all vehicles assigned to zones so every assigned model (including temporarily In Ride / Maintenance) stays visible
+        apiGet('/vehicles').catch(() => null),
       ]);
 
       const rawModels = modelsRes?.data || (Array.isArray(modelsRes) ? modelsRes : []);
       const rawZones = zonesRes?.data || (Array.isArray(zonesRes) ? zonesRes : []);
       let rawVehicles = vehiclesRes?.data || (Array.isArray(vehiclesRes) ? vehiclesRes : []);
 
-      // Also fetch all vehicles if status=Available returned empty (to handle Online status)
+      // If all-vehicles call returned empty, retry Available filter
       if (rawVehicles.length === 0) {
-        const allVehiclesRes = await apiGet('/vehicles').catch(() => null);
-        const allVehicles = allVehiclesRes?.data || (Array.isArray(allVehiclesRes) ? allVehiclesRes : []);
-        rawVehicles = allVehicles.filter(
-          (v) => !v.status || v.status.toLowerCase() === 'online' || v.status.toLowerCase() === 'available'
-        );
+        const availRes = await apiGet('/vehicles?status=Available').catch(() => null);
+        rawVehicles = availRes?.data || (Array.isArray(availRes) ? availRes : []);
       }
 
       // Find active zone data (strip trailing ", <city>" before exact matching so Daman SF, Gotri, Moti Daman never conflict)
