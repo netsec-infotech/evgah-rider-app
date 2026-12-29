@@ -1236,11 +1236,28 @@ function BookingCalendarModal({
     const clicked = cleanDay(day);
     if (isPastDay(clicked)) return;
     const pkg = activeOptions.find((p) => p.id === packageId);
-    if (pkg && pkg.days) {
-      const autoEnd = addDaysToDate(clicked, pkg.days);
-      onChangeDates(clicked, autoEnd);
-      onChangeHours(pickupHour, pickupHour, pickupMinute, pickupMinute);
-      return;
+    if (pkg) {
+      const labelLow = String(pkg.label || pkg.name || '').toLowerCase();
+      const isHalfDay =
+        Number(pkg.days) === 0.5 ||
+        Number(pkg.duration_hours) === 12 ||
+        labelLow.includes('half day') ||
+        labelLow.includes('half-day') ||
+        labelLow.includes('12 hour');
+      const hrs = isHalfDay ? 12 : Number(pkg.duration_hours || 0);
+      if (isHalfDay || (hrs > 0 && hrs < 24)) {
+        const startDt = new Date(clicked.getFullYear(), clicked.getMonth(), clicked.getDate(), Number(pickupHour) || 0, Number(pickupMinute) || 0);
+        const endDt = new Date(startDt.getTime() + hrs * 60 * 60 * 1000);
+        onChangeDates(clicked, cleanDay(endDt));
+        onChangeHours(pickupHour, endDt.getHours(), pickupMinute, String(endDt.getMinutes()).padStart(2, '0'));
+        return;
+      }
+      if (pkg.days) {
+        const autoEnd = addDaysToDate(clicked, Math.max(1, Number(pkg.days)));
+        onChangeDates(clicked, autoEnd);
+        onChangeHours(pickupHour, pickupHour, pickupMinute, pickupMinute);
+        return;
+      }
     }
     if (!startDay || (startDay && endDay && endDay.getTime() !== startDay.getTime())) {
       onChangeDates(clicked, clicked);
@@ -2579,13 +2596,32 @@ export default function HomeScreen({
           setPickupMinute(nextPickupM);
           const currentOptions = zonePackageOptions.length > 0 ? zonePackageOptions : PACKAGE_OPTIONS;
           const pkg = isHourlyZone ? null : currentOptions.find((p) => p.id === packageId);
-          if (pkg && pkg.days) {
-            setDropHour(nextPickupH);
-            setDropMinute(nextPickupM);
-          } else {
-            setDropHour(nextDropH);
-            setDropMinute(nextDropM);
+          if (pkg) {
+            const labelLow = String(pkg.label || pkg.name || '').toLowerCase();
+            const isHalfDay =
+              Number(pkg.days) === 0.5 ||
+              Number(pkg.duration_hours) === 12 ||
+              labelLow.includes('half day') ||
+              labelLow.includes('half-day') ||
+              labelLow.includes('12 hour');
+            const hrs = isHalfDay ? 12 : Number(pkg.duration_hours || 0);
+            if (isHalfDay || (hrs > 0 && hrs < 24)) {
+              const base = startDay || cleanDay(new Date());
+              const startDt = new Date(base.getFullYear(), base.getMonth(), base.getDate(), Number(nextPickupH) || 0, Number(nextPickupM) || 0);
+              const endDt = new Date(startDt.getTime() + hrs * 60 * 60 * 1000);
+              setEndDay(cleanDay(endDt));
+              setDropHour(endDt.getHours());
+              setDropMinute(String(endDt.getMinutes()).padStart(2, '0'));
+              return;
+            }
+            if (pkg.days) {
+              setDropHour(nextPickupH);
+              setDropMinute(nextPickupM);
+              return;
+            }
           }
+          setDropHour(nextDropH);
+          setDropMinute(nextDropM);
         }}
         onClear={() => {
           const now = new Date();
