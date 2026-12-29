@@ -238,16 +238,19 @@ export default function VehicleListScreen({
         'Gotri Zone'
       ).toLowerCase().trim();
 
-      const zoneObj = rawZones.find((z) => {
-        const zName = (z.name || '').toLowerCase().trim();
-        const zLoc = (z.locality || '').toLowerCase().trim();
-        return (
-          zName.includes(currentZoneName) ||
-          currentZoneName.includes(zName) ||
-          zLoc.includes(currentZoneName) ||
-          currentZoneName.includes(zLoc)
-        );
-      }) || selectedZone || rawZones[0];
+      const zoneObj =
+        rawZones.find((z) => (z.name || '').toLowerCase().trim() === currentZoneName) ||
+        rawZones.find((z) => selectedZone?.id && String(z.id) === String(selectedZone.id)) ||
+        rawZones.find((z) => {
+          const zName = (z.name || '').toLowerCase().trim();
+          return zName && (zName.includes(currentZoneName) || currentZoneName.includes(zName));
+        }) ||
+        rawZones.find((z) => {
+          const zLoc = (z.locality || '').toLowerCase().trim();
+          return zLoc && zLoc === currentZoneName;
+        }) ||
+        selectedZone ||
+        rawZones[0];
 
       setActiveZoneData(zoneObj);
 
@@ -256,67 +259,73 @@ export default function VehicleListScreen({
       const hasHourly =
         hourlyPricing.length > 0 ||
         (zonePricing?.basePrice !== undefined && zonePricing?.basePrice !== null && Number(zonePricing.basePrice) > 0);
-      const isHourly =
-        Boolean(trip?.isHourlyZone) ||
-        (zonePricing?.pricingModel || '').toLowerCase().includes('hour') ||
-        (zonePricing?.pricingModel || '').toLowerCase().includes('minute') ||
-        (hasHourly && (!Array.isArray(zonePricing?.packages) || zonePricing.packages.length === 0));
+      const hasPackages =
+        (Array.isArray(zonePricing?.packages) && zonePricing.packages.length > 0) ||
+        (zonePricing?.modelPackages && Object.values(zonePricing.modelPackages).flat().length > 0);
+      // Only treat as hourly-only when NO packages are configured for this zone
+      const isHourly = hasHourly && !hasPackages;
 
       setIsHourlyZone(isHourly);
 
-      if (isHourly) {
+      if (hasHourly) {
         const firstHourly = hourlyPricing[0] || {};
-        const baseRate = firstHourly.basePrice ? parseFloat(firstHourly.basePrice) : (zonePricing?.basePrice || 5);
-        const extraRate = firstHourly.extraPrice ? parseFloat(firstHourly.extraPrice) : (zonePricing?.extraPrice || 10);
-        const rule = firstHourly.roundingRule || 'Per 15 Minutes';
-        setHourlySummary(`₹${baseRate}/hr Base • ₹${extraRate} ${rule}`);
+        const baseRate = firstHourly.basePrice ? parseFloat(firstHourly.basePrice) : (zonePricing?.basePrice || 0);
+        const extraRate = firstHourly.extraPrice ? parseFloat(firstHourly.extraPrice) : (zonePricing?.extraPrice || 0);
+        const rule = firstHourly.roundingRule || 'Per Hour';
+        setHourlySummary(baseRate > 0 ? `₹${baseRate}/hr Base • ₹${extraRate} ${rule}` : '');
       }
 
-      // Extract zone packages
+      const mapPkg = (p, idx, fallbackModel = '') => {
+        const pName = (p.name || 'Package').trim();
+        const pNameLow = pName.toLowerCase();
+        const isHalfDay = pNameLow.includes('half day') || pNameLow.includes('half-day') || pNameLow.includes('12 hour') || pNameLow.includes('12h');
+        const rawDur = parseFloat(p.duration ?? p.duration_days ?? 0);
+        const dur = isHalfDay ? 0.5 : (rawDur > 0 ? rawDur : 1);
+        const durHours = p.duration_hours ? parseFloat(p.duration_hours) : (isHalfDay ? 12 : dur * 24);
+        return {
+          id: String(p.id || `pkg_${idx}`),
+          name: pName,
+          model: (p.model || fallbackModel || '').trim(),
+          price: parseFloat(p.price) || 0,
+          deposit: p.deposit !== undefined ? parseFloat(p.deposit) : 0,
+          duration: dur,
+          duration_days: dur,
+          duration_hours: durHours,
+        };
+      };
+
+      // Always extract configured zone packages (even when hourly pricing is also configured!)
       let allZonePackages = [];
-      if (!isHourly) {
-        if (Array.isArray(zonePricing?.packages) && zonePricing.packages.length > 0) {
-          allZonePackages = zonePricing.packages.map((p, idx) => ({
-            id: String(p.id || `pkg_${idx}`),
-            name: (p.name || 'Daily').trim(),
-            model: (p.model || '').trim(),
-            price: parseFloat(p.price) || 0,
-            deposit: p.deposit !== undefined ? parseFloat(p.deposit) : 0,
-            duration: parseInt(p.duration, 10) || 1,
-          }));
-        } else if (zonePricing?.modelPackages && typeof zonePricing.modelPackages === 'object') {
-          Object.entries(zonePricing.modelPackages).forEach(([mName, pkgs]) => {
-            if (Array.isArray(pkgs)) {
-              pkgs.forEach((p, idx) => {
-                allZonePackages.push({
-                  id: String(p.id || `${mName}_pkg_${idx}`),
-                  name: (p.name || 'Daily').trim(),
-                  model: mName.trim(),
-                  price: parseFloat(p.price) || 0,
-                  deposit: p.deposit !== undefined ? parseFloat(p.deposit) : 0,
-                  duration: parseInt(p.duration, 10) || 1,
-                });
-              });
-            }
-          });
-        }
+      if (Array.isArray(zonePricing?.packages) && zonePricing.packages.length > 0) {
+        allZonePackages = zonePricing.packages.map((p, idx) => mapPkg(p, idx));
+      } else if (zonePricing?.modelPackages && typeof zonePricing.modelPackages === 'object') {
+        Object.entries(zonePricing.modelPackages).forEach(([mName, pkgs]) => {
+          if (Array.isArray(pkgs)) {
+            pkgs.forEach((p, idx) => {
+              allZonePackages.push(mapPkg(p, `${mName}_pkg_${idx}`, mName));
+            });
+          }
+        });
       }
 
       setZonePackagesList(allZonePackages);
 
-      // Extract vehicles assigned to this zone
+      // Extract vehicles assigned to this exact zone first (prevents Moti Daman <-> Daman SF mixing)
+      const targetZoneName = (zoneObj?.name || currentZoneName).toLowerCase().trim();
       const matchedVehicles = rawVehicles.filter((v) => {
         if (!v.zone) return false;
         const vZone = v.zone.toLowerCase().trim();
-        return (
-          vZone.includes(currentZoneName) ||
-          currentZoneName.includes(vZone) ||
-          (zoneObj?.name && vZone.includes(zoneObj.name.toLowerCase().trim())) ||
-          (zoneObj?.locality && vZone.includes(zoneObj.locality.toLowerCase().trim()))
-        );
+        return vZone === targetZoneName || vZone === currentZoneName;
       });
+      const finalMatchedVehicles = matchedVehicles.length > 0
+        ? matchedVehicles
+        : rawVehicles.filter((v) => {
+            if (!v.zone) return false;
+            const vZone = v.zone.toLowerCase().trim();
+            return vZone.includes(targetZoneName) || targetZoneName.includes(vZone);
+          });
 
-      setZoneAvailableVehicles(matchedVehicles);
+      setZoneAvailableVehicles(finalMatchedVehicles);
       setRawBackendModels(rawModels);
     } catch (err) {
       console.warn('Vehicle list dynamic fetch notice:', err.message);

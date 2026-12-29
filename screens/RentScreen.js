@@ -206,26 +206,21 @@ function spanLabel(start, end) {
 function extractZonePackages(zoneObj) {
   if (!zoneObj?.pricing) return [];
   const pricing = zoneObj.pricing;
-  const model = (pricing.pricingModel || '').toLowerCase();
-  const hasHourly =
-    (Array.isArray(pricing.hourlyPricing) && pricing.hourlyPricing.length > 0) ||
-    (pricing.basePrice !== null && pricing.basePrice !== undefined && pricing.basePrice > 0);
-  const hasPackages = Array.isArray(pricing.packages) && pricing.packages.length > 0;
-  if (model.includes('hour') || model.includes('minute') || (hasHourly && !hasPackages)) {
-    return [];
-  }
-
-  const rawPackages = Array.isArray(pricing.packages) ? pricing.packages : [];
+  const rawPackages = Array.isArray(pricing.packages) ? [...pricing.packages] : [];
   if (rawPackages.length === 0 && pricing.modelPackages) {
     rawPackages.push(...Object.values(pricing.modelPackages).flat());
   }
+  if (rawPackages.length === 0) return [];
 
   const map = new Map();
   rawPackages.forEach((pkg) => {
     if (!pkg) return;
-    const name = (pkg.name || 'Daily').trim();
-    const dur = parseInt(pkg.duration, 10) || 1;
-    const key = `${name.toLowerCase()}_${dur}`;
+    const name = (pkg.name || 'Package').trim();
+    const low = name.toLowerCase();
+    const isHalfDay = low.includes('half day') || low.includes('half-day') || low.includes('12 hour') || low.includes('12h');
+    const rawDur = parseFloat(pkg.duration ?? pkg.duration_days ?? 0);
+    const dur = isHalfDay ? 0.5 : (rawDur > 0 ? rawDur : 1);
+    const key = isHalfDay ? 'half_day' : `${low}_${dur}`;
     if (!map.has(key)) {
       map.set(key, {
         id: key,
@@ -1154,33 +1149,35 @@ export default function RentScreen({
   const isHourlyZone = useMemo(() => {
     const pricing = activeZoneData?.pricing;
     if (!pricing) return false;
-    const model = (pricing.pricingModel || '').toLowerCase();
     const hasHourly =
       (Array.isArray(pricing.hourlyPricing) && pricing.hourlyPricing.length > 0) ||
       (pricing.basePrice !== null && pricing.basePrice !== undefined && pricing.basePrice > 0);
-    const hasPackages = Array.isArray(pricing.packages) && pricing.packages.length > 0;
-    return model.includes('hour') || model.includes('minute') || (hasHourly && !hasPackages);
+    const hasPackages =
+      (Array.isArray(pricing.packages) && pricing.packages.length > 0) ||
+      (pricing.modelPackages && Object.values(pricing.modelPackages).flat().length > 0);
+    // Only treat as hourly-only when NO packages are configured for the zone
+    return hasHourly && !hasPackages;
   }, [activeZoneData]);
 
   const hourlyInfo = useMemo(() => {
-    if (!isHourlyZone) return null;
     const pricing = activeZoneData?.pricing;
+    if (!pricing) return null;
     const hp = Array.isArray(pricing?.hourlyPricing) && pricing.hourlyPricing[0];
-    const base = hp?.basePrice || pricing?.basePrice || 5;
-    const extra = hp?.extraPrice || pricing?.extraPrice || 10;
-    const rule = hp?.roundingRule || 'Per 15 Minutes';
+    const base = hp?.basePrice || pricing?.basePrice || 0;
+    const extra = hp?.extraPrice || pricing?.extraPrice || 0;
+    if (!base && !extra) return null;
+    const rule = hp?.roundingRule || 'Per Hour';
     return {
       basePrice: base,
       extraPrice: extra,
       rule,
       summary: `₹${base}/hr base • ₹${extra} ${rule}`,
     };
-  }, [isHourlyZone, activeZoneData]);
+  }, [activeZoneData]);
 
   const zonePackageOptions = useMemo(() => {
-    if (isHourlyZone) return [];
     return extractZonePackages(activeZoneData);
-  }, [isHourlyZone, activeZoneData]);
+  }, [activeZoneData]);
 
   // Synchronize package selection and default dates
   useEffect(() => {

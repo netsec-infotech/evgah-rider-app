@@ -994,32 +994,29 @@ function CustomerReviewCard({ item, index }) {
 function extractZonePackages(zoneObj) {
   if (!zoneObj?.pricing) return [];
   const pricing = zoneObj.pricing;
-  const model = (pricing.pricingModel || '').toLowerCase();
-  const hasHourly =
-    (Array.isArray(pricing.hourlyPricing) && pricing.hourlyPricing.length > 0) ||
-    (pricing.basePrice !== null && pricing.basePrice !== undefined && pricing.basePrice > 0);
-  const hasPackages = Array.isArray(pricing.packages) && pricing.packages.length > 0;
-  if (model.includes('hour') || model.includes('minute') || (hasHourly && !hasPackages)) {
-    return [];
-  }
-
-  const rawPackages = Array.isArray(pricing.packages) ? pricing.packages : [];
+  const rawPackages = Array.isArray(pricing.packages) ? [...pricing.packages] : [];
   if (rawPackages.length === 0 && pricing.modelPackages) {
     rawPackages.push(...Object.values(pricing.modelPackages).flat());
   }
+  if (rawPackages.length === 0) return [];
 
   const map = new Map();
   rawPackages.forEach((pkg) => {
     if (!pkg) return;
-    const name = (pkg.name || 'Daily').trim();
-    const dur = parseInt(pkg.duration, 10) || 1;
-    const key = dur === 1 ? 'daily' : dur === 7 ? 'weekly' : dur === 30 ? 'monthly' : (name.toLowerCase() + '_' + dur);
+    const name = (pkg.name || 'Package').trim();
+    const low = name.toLowerCase();
+    const isHalfDay = low.includes('half day') || low.includes('half-day') || low.includes('12 hour') || low.includes('12h');
+    const rawDur = parseFloat(pkg.duration ?? pkg.duration_days ?? 0);
+    const dur = isHalfDay ? 0.5 : (rawDur > 0 ? rawDur : 1);
+    const durHours = pkg.duration_hours ? parseFloat(pkg.duration_hours) : (isHalfDay ? 12 : dur * 24);
+    const key = isHalfDay ? 'half_day' : dur === 1 ? 'daily' : dur === 7 ? 'weekly' : dur === 30 ? 'monthly' : `${low}_${dur}`;
     if (!map.has(key)) {
       map.set(key, {
         id: key,
         label: name,
-        sub: dur + ' day' + (dur > 1 ? 's' : ''),
+        sub: isHalfDay ? '12 hrs' : `${dur} day${dur > 1 ? 's' : ''}`,
         days: dur,
+        duration_hours: durHours,
         price: pkg.price,
         deposit: pkg.deposit,
         model: pkg.model,
@@ -1645,12 +1642,14 @@ export default function HomeScreen({
   const isHourlyZone = useMemo(() => {
     if (!zonePricingTarget?.pricing) return false;
     const pricing = zonePricingTarget.pricing;
-    const model = (pricing.pricingModel || '').toLowerCase();
     const hasHourly =
       (Array.isArray(pricing.hourlyPricing) && pricing.hourlyPricing.length > 0) ||
       (pricing.basePrice !== null && pricing.basePrice !== undefined && pricing.basePrice > 0);
-    const hasPackages = Array.isArray(pricing.packages) && pricing.packages.length > 0;
-    return model.includes('hour') || model.includes('minute') || (hasHourly && !hasPackages);
+    const hasPackages =
+      (Array.isArray(pricing.packages) && pricing.packages.length > 0) ||
+      (pricing.modelPackages && Object.values(pricing.modelPackages).flat().length > 0);
+    // Only treat as hourly-only when NO packages are configured for the zone
+    return hasHourly && !hasPackages;
   }, [zonePricingTarget]);
 
   useEffect(() => {
@@ -1668,10 +1667,25 @@ export default function HomeScreen({
     setPackageId(nextPkgId);
     const currentOptions = zonePackageOptions.length > 0 ? zonePackageOptions : PACKAGE_OPTIONS;
     const pkg = currentOptions.find((p) => p.id === nextPkgId);
-    if (pkg && pkg.days) {
-      const base = startDay || cleanDay(new Date());
-      setStartDay(base);
-      setEndDay(addDaysToDate(base, pkg.days));
+    if (!pkg) return;
+    const base = startDay || cleanDay(new Date());
+    setStartDay(base);
+    const labelLow = String(pkg.label || pkg.name || '').toLowerCase();
+    const isHalfDay =
+      Number(pkg.days) === 0.5 ||
+      Number(pkg.duration_hours) === 12 ||
+      labelLow.includes('half day') ||
+      labelLow.includes('half-day') ||
+      labelLow.includes('12 hour');
+    const hrs = isHalfDay ? 12 : Number(pkg.duration_hours || 0);
+    if (isHalfDay || (hrs > 0 && hrs < 24)) {
+      const startDt = new Date(base.getFullYear(), base.getMonth(), base.getDate(), Number(pickupHour) || 0, Number(pickupMinute) || 0);
+      const endDt = new Date(startDt.getTime() + hrs * 60 * 60 * 1000);
+      setEndDay(cleanDay(endDt));
+      setDropHour(endDt.getHours());
+      setDropMinute(String(endDt.getMinutes()).padStart(2, '0'));
+    } else if (pkg.days) {
+      setEndDay(addDaysToDate(base, Math.max(1, Number(pkg.days))));
       setDropHour(pickupHour);
       setDropMinute(pickupMinute);
     }
