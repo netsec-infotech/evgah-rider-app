@@ -51,12 +51,19 @@ export async function fetchZones({ forceRefresh = false } = {}) {
 export async function fetchZoneVehicles(zone, { forceRefresh = false, zones = [] } = {}) {
   const name = canonicalZoneName(zone);
   const opts = { forceRefresh, timeout: 30000 };
-  const path = `/vehicles?status=Available&zone=${encodeURIComponent(name)}`;
+  // Fetch all vehicles assigned to the zone so every assigned model stays visible,
+  // including models whose units are temporarily In Ride or in Maintenance.
+  const path = `/vehicles?zone=${encodeURIComponent(name)}`;
   let list = filterZoneVehicles(asList(await apiGet(path, opts)), zone, zones);
   // Older deployments may store the zone code or a variant spelling.
-  if (list.length === 0 && Number(zone?.available_vehicles) > 0) {
-    const all = asList(await apiGet('/vehicles?status=Available', opts));
-    list = all.filter((v) => vehicleInZone(v, zone));
+  if (list.length === 0) {
+    const all = asList(await apiGet('/vehicles', opts));
+    list = filterZoneVehicles(all, zone, zones);
+  }
+  // If the all-vehicles calls returned nothing for this zone, retry the Available filter.
+  if (list.length === 0) {
+    const avail = asList(await apiGet('/vehicles?status=Available', opts));
+    list = avail.filter((v) => vehicleInZone(v, zone));
   }
   return list;
 }

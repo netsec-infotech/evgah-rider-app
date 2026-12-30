@@ -3,6 +3,18 @@ import { isHourlyZone, zonePackages } from './zones';
 
 const DAY_MS = 24 * 3600 * 1000;
 
+export function isHalfDayPackage(pkg) {
+  if (!pkg) return false;
+  const labelLow = String(pkg.label || pkg.name || '').toLowerCase();
+  return (
+    Number(pkg.days ?? pkg.duration) === 0.5 ||
+    Number(pkg.duration_hours) === 12 ||
+    labelLow.includes('half day') ||
+    labelLow.includes('half-day') ||
+    labelLow.includes('12 hour')
+  );
+}
+
 export function packageIdFor(days, name = '') {
   if (days === 1) return 'daily';
   if (days === 7) return 'weekly';
@@ -24,10 +36,22 @@ export function bookingOptions(zone) {
     .slice()
     .sort((a, b) => a.duration - b.duration)
     .forEach((p) => {
-      const id = packageIdFor(p.duration, p.name);
+      const halfDay = isHalfDayPackage(p);
+      const low = String(p.name || '').toLowerCase();
+      const namedHalfDay = low.includes('half day') || low.includes('half-day') || low.includes('12 hour') || low.includes('12h');
+      const id = namedHalfDay ? 'half_day' : packageIdFor(p.duration, p.name);
       if (map.has(id)) return;
       const label = id === 'daily' ? 'Daily' : id === 'weekly' ? 'Weekly' : id === 'monthly' ? 'Monthly' : p.name;
-      map.set(id, { id, label, sub: durationLabel(p.duration), days: p.duration, price: p.price, deposit: p.deposit, model: p.model });
+      map.set(id, {
+        id,
+        label,
+        sub: halfDay ? '12 hrs' : durationLabel(p.duration),
+        days: p.duration,
+        duration_hours: p.duration_hours,
+        price: p.price,
+        deposit: p.deposit,
+        model: p.model,
+      });
     });
   const list = [...map.values()];
   if (!list.length) return [{ id: 'custom', label: 'Custom', sub: 'Choose dates', days: null }];
@@ -39,7 +63,14 @@ export function defaultOption(options) {
 }
 
 export function dropFor(pickupAt, option) {
-  if (option?.days) return pickupAt + option.days * DAY_MS;
+  if (option) {
+    const halfDay = isHalfDayPackage(option);
+    const hrs = halfDay ? 12 : Number(option.duration_hours || 0);
+    // Half Day and other sub-day packages end a fixed number of hours after pickup,
+    // so the return date and time follow every pickup date or time change.
+    if (halfDay || (hrs > 0 && hrs < 24)) return pickupAt + hrs * 3600 * 1000;
+  }
+  if (option?.days) return pickupAt + Math.max(1, Number(option.days)) * DAY_MS;
   return pickupAt + (option?.id === 'hourly' ? 2 * 3600 * 1000 : DAY_MS);
 }
 

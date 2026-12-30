@@ -153,14 +153,24 @@ export function zonePackages(zone) {
   }
   return list
     .filter(Boolean)
-    .map((p, idx) => ({
-      id: String(p.id || `pkg_${idx}`),
-      name: String(p.name || 'Daily').trim(),
-      model: String(p.model || '').trim(),
-      price: parseFloat(p.price) || 0,
-      deposit: parseFloat(p.deposit) || 0,
-      duration: parseFloat(p.duration ?? p.duration_days) || 1,
-    }));
+    .map((p, idx) => {
+      const name = String(p.name || 'Package').trim();
+      const low = name.toLowerCase();
+      // Half Day (12h) packages must stay 0.5 day even when duration is missing.
+      const isHalfDay = low.includes('half day') || low.includes('half-day') || low.includes('12 hour') || low.includes('12h');
+      const rawDur = parseFloat(p.duration ?? p.duration_days ?? 0);
+      const duration = isHalfDay ? 0.5 : rawDur > 0 ? rawDur : 1;
+      const durationHours = p.duration_hours ? parseFloat(p.duration_hours) : isHalfDay ? 12 : duration * 24;
+      return {
+        id: String(p.id || `pkg_${idx}`),
+        name,
+        model: String(p.model || '').trim(),
+        price: parseFloat(p.price) || 0,
+        deposit: parseFloat(p.deposit) || 0,
+        duration,
+        duration_hours: durationHours,
+      };
+    });
 }
 
 export function zoneHourly(zone) {
@@ -173,6 +183,7 @@ export function isHourlyZone(zone) {
   const model = String(pricing.pricingModel || '').toLowerCase();
   const hourly = zoneHourly(zone);
   const packages = zonePackages(zone);
+  // A zone with both hourly pricing and packages still offers its packages.
   if (packages.length > 0) return false;
   if (hourly.length > 0) return true;
   return (model.includes('hour') || model.includes('minute')) && Number(pricing.basePrice) > 0;
@@ -245,7 +256,11 @@ export function buildFleet(vehicles, models, zone) {
       name: meta.name || group.name,
       meta,
       units: group.units,
-      availableCount: group.units.length,
+      // Units that are In Ride or in Maintenance keep their model visible but are not counted as available.
+      availableCount: group.units.filter((v) => {
+        const status = String(v?.vehicle_status || v?.status || '').toLowerCase();
+        return !status || status === 'available' || status === 'online';
+      }).length,
       imagePath: imagePath || null,
       priceNum,
       priceLabel,
