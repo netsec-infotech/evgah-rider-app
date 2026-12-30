@@ -1,13 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Dimensions,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Dimensions, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, gradients } from '../theme';
 import {
   isHourSelectable,
   isMinuteSelectable,
@@ -20,9 +16,9 @@ const CLOCK_SIZE = 240;
 const CLOCK_RADIUS = CLOCK_SIZE / 2; // 120
 const RING_RADIUS = 88;
 const ITEM_SIZE = 34;
-const BRAND_PURPLE = '#4A168C';
-const BRAND_PURPLE_LIGHT = '#F3EEF8';
-const BRAND_ACCENT = '#7C3AED';
+const BRAND_PURPLE = colors.primary;
+const BRAND_PURPLE_LIGHT = colors.tint;
+const BRAND_ACCENT = colors.violet;
 
 const HOURS_LIST = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const MINUTES_PRIMARY = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
@@ -120,7 +116,7 @@ export function parseOperatingHours(zoneOrHours) {
   const parts = rawStr.split(/[-–—]|(?:\s+to\s+)/i);
   if (parts.length >= 2) {
     const parseTimeComponent = (str) => {
-      const match = str.trim().match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i);
+      const match = str.trim().replace(/^(\d{2})(\d{2})\b/, '$1:$2').match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i);
       if (!match) return null;
       let h = parseInt(match[1], 10);
       const m = parseInt(match[2] || '0', 10);
@@ -439,11 +435,13 @@ export default function AnalogClockModal({
   title = 'Select Time',
   initialTime,
   operatingHours,
-  minTime,
+  minTime: minTimeInput,
   onConfirm,
   onClose,
 }) {
   const opHours = useMemo(() => parseOperatingHours(operatingHours), [operatingHours]);
+  const minKey = minTimeInput ? `${minTimeInput.hour24}:${minTimeInput.minute}` : '';
+  const minTime = useMemo(() => minTimeInput, [minKey]);
 
   const parsed = useMemo(() => {
     const p = parseClockString(initialTime);
@@ -534,7 +532,7 @@ export default function AnalogClockModal({
 
         <View style={styles.clockCard}>
           {/* Header Row */}
-          <View style={styles.cardHeaderRow}>
+          <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cardHeaderRow}>
             <View>
               <Text style={styles.cardTitle}>{title}</Text>
               <Text style={styles.cardSubtitle}>
@@ -542,9 +540,9 @@ export default function AnalogClockModal({
               </Text>
             </View>
             <Pressable hitSlop={10} onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color="#6B7280" />
+              <Ionicons name="close" size={20} color={colors.white} />
             </Pressable>
-          </View>
+          </LinearGradient>
 
           {/* Zone Operating Hours Badge Banner */}
           <View style={styles.zoneHoursBanner}>
@@ -554,7 +552,7 @@ export default function AnalogClockModal({
             <Text style={styles.zoneHoursLabelText} numberOfLines={1}>
               {opHours.is24Hours ? '24/7 Operational Hub' : `Zone Hours: ${opHours.label}`}
             </Text>
-            <View style={[styles.zoneHoursStatusDot, { backgroundColor: '#10B981' }]} />
+            <View style={[styles.zoneHoursStatusDot, { backgroundColor: colors.successBright }]} />
             <Text style={styles.zoneHoursStatusText}>Open</Text>
           </View>
 
@@ -705,7 +703,7 @@ export default function AnalogClockModal({
             </Pressable>
             <Pressable onPress={handleConfirm} style={styles.confirmBtn}>
               <Text style={styles.confirmBtnText}>Set Time</Text>
-              <Ionicons name="checkmark" size={16} color="#FFFFFF" style={{ marginLeft: 4 }} />
+              <Ionicons name="checkmark" size={16} color={colors.white} style={{ marginLeft: 4 }} />
             </Pressable>
           </View>
         </View>
@@ -723,16 +721,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   backdropPress: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   clockCard: {
     width: Math.min(SCREEN_W - 32, 340),
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 18,
-    shadowColor: '#000',
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.2,
     shadowRadius: 24,
@@ -743,16 +741,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+    marginHorizontal: -20,
+    marginTop: -20,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
   },
   cardTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#1A0B2E',
+    color: colors.white,
     letterSpacing: -0.2,
   },
   cardSubtitle: {
     fontSize: 12,
-    color: '#6B7280',
+    color: colors.onPrimaryMuted,
     marginTop: 2,
     fontWeight: '500',
   },
@@ -760,14 +764,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.glass,
     alignItems: 'center',
     justifyContent: 'center',
   },
   zoneHoursBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -779,7 +783,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 7,
@@ -794,13 +798,13 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.successBright,
     marginRight: 4,
   },
   zoneHoursStatusText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#059669',
+    color: colors.success,
   },
   digitalHeaderRow: {
     flexDirection: 'row',
@@ -812,7 +816,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#EDE9FE',
+    borderColor: colors.tintStrong,
   },
   digitalDigitsRow: {
     flexDirection: 'row',
@@ -822,7 +826,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
-    backgroundColor: '#F3EEF8',
+    backgroundColor: colors.tint,
     alignItems: 'center',
     minWidth: 50,
   },
@@ -841,7 +845,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   digitalTextActive: {
-    color: '#FFFFFF',
+    color: colors.white,
   },
   digitalSub: {
     fontSize: 8.5,
@@ -884,8 +888,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   meridiemBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
+    backgroundColor: colors.white,
+    shadowColor: colors.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 4,
@@ -904,7 +908,7 @@ const styles = StyleSheet.create({
     opacity: 0.3,
   },
   meridiemBtnTextDisabled: {
-    color: '#9CA3AF',
+    color: colors.textSubtle,
   },
   dialContainer: {
     alignItems: 'center',
@@ -917,7 +921,7 @@ const styles = StyleSheet.create({
     borderRadius: CLOCK_RADIUS,
     backgroundColor: '#F7F4FB',
     borderWidth: 1,
-    borderColor: '#EDE9FE',
+    borderColor: colors.tintStrong,
     position: 'relative',
   },
   innerRingGuide: {
@@ -936,7 +940,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: colors.borderStrong,
   },
   minuteDotActive: {
     backgroundColor: BRAND_PURPLE,
@@ -975,7 +979,7 @@ const styles = StyleSheet.create({
   handTipCustomMinText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
   centerPin: {
     position: 'absolute',
@@ -993,7 +997,7 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
   numItem: {
     position: 'absolute',
@@ -1012,21 +1016,21 @@ const styles = StyleSheet.create({
     color: '#2E1065',
   },
   numItemTextSelected: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontWeight: '800',
   },
   numItemDisabled: {
     opacity: 0.28,
   },
   numItemTextDisabled: {
-    color: '#9CA3AF',
+    color: colors.textSubtle,
     textDecorationLine: 'line-through',
   },
   disabledLockDot: {
     width: 3,
     height: 3,
     borderRadius: 1.5,
-    backgroundColor: '#9CA3AF',
+    backgroundColor: colors.textSubtle,
     marginTop: 1,
   },
   hintBadge: {
@@ -1051,14 +1055,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#4B5563',
+    color: colors.textBody,
   },
   confirmBtn: {
     flex: 1.5,
@@ -1077,6 +1081,6 @@ const styles = StyleSheet.create({
   confirmBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.white,
   },
 });

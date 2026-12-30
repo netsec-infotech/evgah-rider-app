@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
+import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
+import { Caveat_700Bold } from '@expo-google-fonts/caveat/700Bold';
 import LoginScreen from './screens/LoginScreen';
 import OtpScreen from './screens/OtpScreen';
 import OnboardingScreen from './screens/OnboardingScreen';
 import HomeScreen from './screens/HomeScreen';
-import LocationScreen, { EVEGAH_ZONES } from './screens/LocationScreen';
+import LocationScreen from './screens/LocationScreen';
 import MyRidesScreen from './screens/MyRidesScreen';
 import RideDetailScreen from './screens/RideDetailScreen';
 import ScanScreen from './screens/ScanScreen';
@@ -16,14 +23,11 @@ import EditProfileScreen from './screens/EditProfileScreen';
 import KycScreen from './screens/KycScreen';
 import ReferScreen from './screens/ReferScreen';
 import OffersScreen from './screens/OffersScreen';
-import GiftCardScreen from './screens/GiftCardScreen';
-import RedeemGiftCardScreen from './screens/RedeemGiftCardScreen';
 import HelpScreen from './screens/HelpScreen';
 import PreferencesScreen from './screens/PreferencesScreen';
 import AboutScreen from './screens/AboutScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import TransactionScreen from './screens/TransactionScreen';
-import InsightsScreen from './screens/InsightsScreen';
 import SecurityScreen from './screens/SecurityScreen';
 import SplashScreen from './screens/SplashScreen';
 import WalletScreen from './screens/WalletScreen';
@@ -35,6 +39,11 @@ import BookingConfirmedScreen from './screens/BookingConfirmedScreen';
 import RideScreen from './screens/RideScreen';
 import EndRideScreen from './screens/EndRideScreen';
 import WalletIntro from './components/WalletIntro';
+import { initialBooking } from './components/BookingCalendar';
+import { alignTripWithPlan, buildTrip } from './utils/booking';
+import { isKycVerified } from './utils/kyc';
+import { rideReceiptRef } from './utils/receipt';
+import { colors } from './theme';
 import { preserveZoneOnBooking } from './utils/flexiAddressUtils';
 import { clearRideStart, parseRideStart } from './utils/rideClock';
 import {
@@ -51,9 +60,25 @@ import {
   setHasSeenOnboarding,
   hasSeenWalletIntro,
   setHasSeenWalletIntro,
+  onSessionExpired,
 } from './services/api';
 
+const APP_FONTS = {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+  Caveat_700Bold,
+};
+
+const kycFromStatus = (status) => {
+  const done = isKycVerified(status);
+  return { selfie: done, front: done, back: done, status: status || '' };
+};
+
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts(APP_FONTS);
   const [screen, setScreen] = useState('splash');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [pendingBooking, setPendingBooking] = useState(null);
@@ -89,51 +114,11 @@ export default function App() {
   const [editProfileFrom, setEditProfileFrom] = useState('profile');
   const [kyc, setKyc] = useState({ selfie: false, front: false, back: false });
   const [offersFrom, setOffersFrom] = useState('profile');
-  const [redeemFrom, setRedeemFrom] = useState('profile');
+  const [helpFrom, setHelpFrom] = useState('profile');
+  const [kycFrom, setKycFrom] = useState('profile');
   const [prefs, setPrefs] = useState({ push: true, email: false });
   const [tx, setTx] = useState(null);
-  const [notes, setNotes] = useState([
-    {
-      id: 'wallet',
-      kind: 'Wallet',
-      title: 'Wallet top-up',
-      text: 'Your Razorpay top-up is in.',
-      time: '28 Aug 2026',
-      read: false,
-    },
-    {
-      id: 'ride',
-      kind: 'Rides',
-      title: 'Ride confirmed',
-      text: 'Your Evegah City reservation in Gotri is ready for pickup.',
-      time: '28 Aug 2026',
-      read: false,
-    },
-    {
-      id: 'battery',
-      kind: 'System',
-      title: 'Battery is low',
-      text: 'The scooter is at 18%. Swap at the nearest Evegah station.',
-      time: '1 hour ago',
-      read: false,
-    },
-    {
-      id: 'offer',
-      kind: 'Offers',
-      title: 'EVE20 is ready',
-      text: '₹40 off this ride. Apply it at checkout.',
-      time: 'Yesterday',
-      read: false,
-    },
-    {
-      id: 'zones',
-      kind: 'System',
-      title: 'Zones are open',
-      text: 'Find Zones near to you.',
-      time: '2 days ago',
-      read: true,
-    },
-  ]);
+  const [notes, setNotes] = useState([]);
 
   const navigateProtected = (targetScreen) => {
     if (!isLoggedIn) {
@@ -196,10 +181,7 @@ export default function App() {
             aadhaar: storedRider.aadhaar || cur.aadhaar || '',
             avatar: storedRider.avatar || storedRider.avatar_url || cur.avatar || '',
           }));
-          const kycStatus = String(storedRider.kyc_status || '').toLowerCase();
-          if (kycStatus.includes('approv') || kycStatus.includes('verif')) {
-            setKyc({ selfie: true, front: true, back: true });
-          }
+          setKyc(kycFromStatus(storedRider.kyc_status));
           const restoredName = (storedRider.rider_name || storedRider.name || '').trim().toLowerCase();
           if (!restoredName || restoredName === 'evegah rider' || restoredName === 'rider' || !storedRider.address) {
             setEditProfileFrom('home');
@@ -231,8 +213,30 @@ export default function App() {
     });
     setKyc({ selfie: false, front: false, back: false });
     setPendingBooking(null);
+    setReceipt(null);
+    setTrip(null);
+    setNotes([]);
     setLoginReturnTo('home');
     setScreen('home');
+  };
+
+  useEffect(() => onSessionExpired(() => {
+    setIsLoggedIn(false);
+    setKyc(kycFromStatus(''));
+    setReceipt(null);
+    setLoginReturnTo('home');
+    setScreen('login');
+  }), []);
+
+  const openHelp = (from) => {
+    setHelpFrom(from);
+    setScreen('help');
+  };
+
+  const tripForZone = (zone, current) => {
+    if (!zone) return current;
+    const base = current?.pickupAt ? current : buildTrip(zone, initialBooking(zone));
+    return base;
   };
 
   
@@ -267,6 +271,7 @@ export default function App() {
     };
     const activeReceipt = {
       bookingId: item.id || item.reservation_id || `EVG${Date.now().toString().slice(-6)}`,
+      receiptRef: item.receiptRef || rideReceiptRef(raw, raw.id),
       fare: item.fare || 199,
       deposit: item.deposit || 250,
       total: (item.fare || 199) + (item.deposit || 250),
@@ -281,6 +286,51 @@ export default function App() {
     setScreen('ride');
   };
 
+  const home = (
+    <HomeScreen
+      selectedZone={selectedZone}
+      calendarTriggerTick={calendarTriggerTick}
+      focused={!locationOpen && !walletIntro}
+      onSelectZone={setSelectedZone}
+      onOpenLocation={() => setLocationOpen(true)}
+      onOpenMyRide={() => navigateProtected('rides')}
+      onOpenScan={() => navigateProtected('scan')}
+      onOpenProfile={() => navigateProtected('profile')}
+      onOpenWallet={openWallet}
+      onOpenHelp={() => openHelp('home')}
+      onLogin={() => {
+        setLoginReturnTo('home');
+        setScreen('login');
+      }}
+      onOpenVehicleList={(tripPayload) => {
+        setTrip(tripForZone(selectedZone, tripPayload));
+        setVehicleListFrom('home');
+        setScreen('vehicleList');
+      }}
+      onSearchVehicles={(tripPayload) => {
+        setTrip(tripPayload);
+        setVehicleListFrom('home');
+        setScreen('vehicleList');
+      }}
+      onOpenVehicle={(next, tripPayload) => {
+        setVehicle(next);
+        setTrip(tripForZone(selectedZone, tripPayload));
+        setVehicleFrom('home');
+        setScreen('vehicle');
+      }}
+      onOpenRent={(nextVehicle, initialTrip) => {
+        if (nextVehicle) setVehicle(nextVehicle);
+        if (initialTrip) setTrip(initialTrip);
+        setRentFrom('home');
+        setScreen('rent');
+      }}
+      onOpenNotifications={() => setScreen('notifications')}
+      hasUnread={notes.some((item) => !item.read)}
+    />
+  );
+
+  if (!fontsLoaded && fontError == null) return <View style={styles.stage} />;
+
   return (
     <SafeAreaProvider>
       <View style={styles.stage}>
@@ -289,16 +339,17 @@ export default function App() {
           onFinish={async () => {
             const seen = await hasSeenOnboarding();
             if (!seen) {
+              setHasSeenOnboarding();
               setScreen('onboarding');
             } else {
-              setScreen('home');
+              setScreen((cur) => (cur === 'splash' ? 'home' : cur));
             }
           }}
         />
       ) : screen === 'onboarding' ? (
         <OnboardingScreen
-          onFinish={async () => {
-            await setHasSeenOnboarding();
+          onFinish={() => {
+            setHasSeenOnboarding();
             setScreen('home');
           }}
         />
@@ -306,9 +357,15 @@ export default function App() {
         <View style={styles.stage}>
           {screen === 'ride' || screen === 'ended' ? null : (
             <RentScreen
-              vehicle={vehicle}
               selectedZone={selectedZone}
-              onBack={() => setScreen(rentFrom || 'home')}
+              focused={screen === 'rent'}
+              onSelectZone={setSelectedZone}
+              onNavigate={(target) => {
+                if (target === 'wallet') openWallet();
+                else if (target === 'help') openHelp('rent');
+                else setScreen('home');
+              }}
+              onBack={() => setScreen(screen === 'pay' ? payBackTo : rentFrom || 'home')}
               onContinue={(next) => {
                 setTrip(next);
                 setVehicleListFrom('rent');
@@ -327,8 +384,9 @@ export default function App() {
                   const bookingId = next.txnid || `EVG${Date.now().toString().slice(-8)}`;
                   if (postedBookingsRef.current.has(bookingId)) return;
                   postedBookingsRef.current.add(bookingId);
-                  const receiptData = { ...next, bookingId };
+                  const receiptData = { ...next, bookingId, syncState: 'pending' };
                   setReceipt(receiptData);
+                  const settle = (patch) => setReceipt((cur) => (cur?.bookingId === bookingId ? { ...cur, ...patch } : cur));
                   setScreen('booked');
 
                   // Post reservation asynchronously to PostgreSQL backend
@@ -352,9 +410,9 @@ export default function App() {
                     const flexiPickup = flexiOn ? (trip?.flexiPickupAddress || vehicle?.flexiPickupAddress || '') : '';
                     const flexiDrop = flexiOn ? (trip?.flexiDropAddress || vehicle?.flexiDropAddress || flexiPickup) : '';
 
-                    await apiPost('/reservations', {
+                    const created = await apiPost('/reservations', {
                       customer_name: profile.name || 'Evegah Rider',
-                      mobile: profile.phone || phone || '+91 9999999999',
+                      mobile: profile.phone || phone,
                       reservation_date: pDateStr,
                       reservation_time: pTimeStr,
                       pickup_date: pDateStr,
@@ -375,8 +433,8 @@ export default function App() {
                       payment_mode: 'PayU',
                       payment_status: 'Paid',
                       transaction_id: next.txnid || next.payu_id || null,
-                      pickup_zone: trip?.pickupName || selectedZone?.name || 'Gotri Zone',
-                      drop_zone: trip?.dropName || selectedZone?.name || 'Gotri Zone',
+                      pickup_zone: trip?.pickupName || selectedZone?.name || vehicle?.zone || '',
+                      drop_zone: trip?.dropName || selectedZone?.name || vehicle?.zone || '',
                       flexi_enabled: flexiOn,
                       pickup_address: flexiPickup || null,
                       drop_address: flexiDrop || null,
@@ -386,8 +444,13 @@ export default function App() {
                       delivery_distance_km: next.totalDeliveryKm || 0,
                       booking_source: 'Rider App (PayU Gateway)',
                     });
+                    const reservationId = created?.data?.reservation_id || created?.reservation_id || created?.data?.id;
+                    settle(reservationId
+                      ? { syncState: 'done', reservationId: String(reservationId), receiptRef: { id: String(reservationId), source: 'reservation' } }
+                      : { syncState: 'failed', receiptRef: next.txnid ? { id: next.txnid, source: 'payu' } : null });
                   } catch (e) {
                     console.warn('Backend reservation sync notice:', e.message);
+                    settle({ syncState: 'failed', receiptRef: next.txnid ? { id: next.txnid, source: 'payu' } : null });
                   }
                 }}
               />
@@ -450,6 +513,10 @@ export default function App() {
             selectedZone={selectedZone}
             onBack={() => setScreen(vehicleListFrom || 'home')}
             onOpenLocation={() => setLocationOpen(true)}
+            onLogin={() => {
+              setLoginReturnTo('vehicleList');
+              setScreen('login');
+            }}
             onSelectVehicle={(next) => {
               setVehicle(next);
               setVehicleFrom('vehicleList');
@@ -468,6 +535,11 @@ export default function App() {
               onBack={() => setLocationOpen(false)}
               onSelectZone={(zone) => {
                 setSelectedZone(zone);
+                setTrip((cur) => {
+                  if (!cur?.pickupAt) return buildTrip(zone, initialBooking(zone));
+                  const fresh = buildTrip(zone, { pickupAt: cur.pickupAt, dropAt: cur.dropAt, option: initialBooking(zone).option, flexiEnabled: cur.flexiEnabled });
+                  return fresh;
+                });
                 setLocationOpen(false);
               }}
             />
@@ -485,10 +557,11 @@ export default function App() {
             if (flexiData && typeof flexiData === 'object') {
               nextVehicle = { ...(vehicle || {}), ...flexiData };
               setVehicle(nextVehicle);
+              const planned = alignTripWithPlan(tripForZone(selectedZone, trip), nextVehicle);
               nextTrip = flexiData.flexiEnabled
-                ? preserveZoneOnBooking(trip, selectedZone, flexiData)
-                : trip && {
-                    ...trip,
+                ? preserveZoneOnBooking(planned, selectedZone, flexiData)
+                : planned && {
+                    ...planned,
                     flexiEnabled: false,
                     deliveryAnywhere: false,
                     flexiPickupAddress: '',
@@ -522,15 +595,8 @@ export default function App() {
         <SecurityScreen
           phone={profile.phone}
           onBack={() => setScreen('profile')}
-          onLogout={() => {
-            setIsLoggedIn(false);
-            setPendingBooking(null);
-            setLoginReturnTo('home');
-            setScreen('home');
-          }}
+          onLogout={handleLogout}
         />
-      ) : screen === 'insights' ? (
-        <InsightsScreen onBack={() => setScreen('home')} />
       ) : screen === 'transaction' ? (
         <TransactionScreen tx={tx} onBack={() => setScreen('wallet')} />
       ) : screen === 'wallet' ? (
@@ -548,7 +614,8 @@ export default function App() {
             setTx(item);
             setScreen('transaction');
           }}
-          phone={profile.phone}
+          phone={profile.phone || phone}
+          name={profile.name}
         />
       ) : screen === 'notifications' ? (
         <NotificationsScreen
@@ -573,21 +640,7 @@ export default function App() {
           onBack={() => setScreen('profile')}
         />
       ) : screen === 'help' ? (
-        <HelpScreen onBack={() => setScreen('profile')} />
-      ) : screen === 'giftCard' ? (
-        <GiftCardScreen
-          onBack={() => setScreen('profile')}
-          onHelp={() => setScreen('help')}
-          onRedeem={() => {
-            setRedeemFrom('giftCard');
-            setScreen('redeemGiftCard');
-          }}
-        />
-      ) : screen === 'redeemGiftCard' ? (
-        <RedeemGiftCardScreen
-          onBack={() => setScreen(redeemFrom)}
-          onRedeemed={() => setScreen('wallet')}
-        />
+        <HelpScreen onBack={() => setScreen(helpFrom)} />
       ) : screen === 'offers' ? (
         <OffersScreen onBack={() => setScreen(offersFrom)} />
       ) : screen === 'refer' ? (
@@ -609,29 +662,22 @@ export default function App() {
               setPayBackTo('vehicle');
               setScreen(pb.target || 'pay');
             } else {
-              setScreen(isLoggedIn ? 'home' : 'profile');
+              setScreen(isLoggedIn ? kycFrom : 'home');
             }
           }}
-          onStep={(key) => setKyc((current) => ({ ...current, [key]: true }))}
-          onKycComplete={(verifiedData) => {
-            setKyc({ selfie: true, front: true, back: true });
-            if (verifiedData?.name) {
+          onKycComplete={(data) => {
+            setKyc(kycFromStatus(data?.kyc_status));
+            getStoredRider().then((stored) => stored && setStoredRider({ ...stored, kyc_status: data?.kyc_status })).catch(() => {});
+            if (data?.name) {
               setProfile((prev) => ({
                 ...prev,
-                name: verifiedData.name || prev.name,
-                dob: verifiedData.dob || prev.dob,
-                gender: verifiedData.gender || prev.gender,
-                aadhaar: verifiedData.aadhaar || prev.aadhaar,
-                address: verifiedData.address || prev.address,
+                name: data.name || prev.name,
+                dob: data.dob || prev.dob,
+                gender: data.gender || prev.gender,
+                aadhaar: data.aadhaar || prev.aadhaar,
+                address: data.address || prev.address,
+                drivingLicense: data.drivingLicense || prev.drivingLicense,
               }));
-              apiPost('/renters', {
-                rider_name: verifiedData.name,
-                mobile: profile.phone || phone,
-                gender: verifiedData.gender,
-                date_of_birth: verifiedData.dob,
-                address: verifiedData.address,
-                aadhaar: verifiedData.aadhaar,
-              }).catch(() => {});
             }
           }}
         />
@@ -713,23 +759,22 @@ export default function App() {
       ) : screen === 'profile' ? (
         <ProfileScreen
           profile={profile}
-          verified={kyc.selfie && kyc.front && kyc.back}
+          kycStatus={kyc.status}
+          onUpdateAvatar={(avatar) => setProfile((cur) => ({ ...cur, avatar }))}
           onEdit={() => {
             setEditProfileFrom('profile');
             setScreen('editProfile');
           }}
-          onKyc={() => setScreen('kyc')}
+          onKyc={() => {
+            setKycFrom('profile');
+            setScreen('kyc');
+          }}
           onRefer={() => setScreen('refer')}
           onOffers={() => {
             setOffersFrom('profile');
             setScreen('offers');
           }}
-          onGiftCard={() => setScreen('giftCard')}
-          onRedeemGiftCard={() => {
-            setRedeemFrom('profile');
-            setScreen('redeemGiftCard');
-          }}
-          onHelp={() => setScreen('help')}
+          onHelp={() => openHelp('profile')}
           onPreferences={() => setScreen('preferences')}
           onAbout={() => setScreen('about')}
           onSecurity={() => setScreen('security')}
@@ -738,12 +783,6 @@ export default function App() {
           onOpenMyRide={() => navigateProtected('rides')}
           onOpenScan={() => navigateProtected('scan')}
           onOpenWallet={openWallet}
-        />
-      ) : screen === 'security' ? (
-        <SecurityScreen
-          phone={profile.phone || phone}
-          onBack={() => setScreen('profile')}
-          onLogout={handleLogout}
         />
       ) : screen === 'bluetooth' ? (
         <BluetoothScreen
@@ -815,38 +854,7 @@ export default function App() {
         />
       ) : screen === 'home' ? (
         <View style={styles.stage}>
-          <HomeScreen
-            selectedZone={selectedZone}
-            calendarTriggerTick={calendarTriggerTick}
-            onOpenLocation={() => setLocationOpen(true)}
-            onOpenMyRide={() => navigateProtected('rides')}
-            onOpenScan={() => navigateProtected('scan')}
-            onOpenProfile={() => navigateProtected('profile')}
-            onOpenWallet={openWallet}
-            onOpenVehicleList={() => {
-              setVehicleListFrom('home');
-              setScreen('vehicleList');
-            }}
-            onSearchVehicles={(tripPayload) => {
-              setTrip(tripPayload);
-              setVehicleListFrom('home');
-              setScreen('vehicleList');
-            }}
-            onOpenVehicle={(next) => {
-              setVehicle(next);
-              setVehicleFrom('home');
-              setScreen('vehicle');
-            }}
-            onOpenRent={(nextVehicle, initialTrip) => {
-              if (nextVehicle) setVehicle(nextVehicle);
-              if (initialTrip) setTrip(initialTrip);
-              setRentFrom('home');
-              setScreen('rent');
-            }}
-            onOpenNotifications={() => setScreen('notifications')}
-            onOpenInsights={() => setScreen('insights')}
-            hasUnread={notes.some((item) => !item.read)}
-          />
+          {home}
           <Modal
             visible={locationOpen}
             animationType="slide"
@@ -876,9 +884,7 @@ export default function App() {
           }}
           onContinue={async (nextPhone) => {
             setPhone(nextPhone);
-            try {
-              await sendRiderOtp(nextPhone);
-            } catch (_) {}
+            await sendRiderOtp(nextPhone);
             setScreen('otp');
           }}
         />
@@ -890,6 +896,8 @@ export default function App() {
           onSuccess={(authResult) => {
             setIsLoggedIn(true);
             const renter = authResult?.renter;
+            setProfile((current) => ({ ...current, phone: renter?.mobile || last10(phone) }));
+            if (!renter) setStoredRider({ mobile: last10(phone) });
             if (renter) {
               setProfile((current) => ({
                 ...current,
@@ -899,10 +907,7 @@ export default function App() {
                 dob: renter.date_of_birth || current.dob,
                 address: renter.address || renter.present_address || current.address,
               }));
-              const kycStatus = String(renter.kyc_status || '').toLowerCase();
-              if (kycStatus.includes('approv') || kycStatus.includes('verif')) {
-                setKyc({ selfie: true, front: true, back: true });
-              }
+              setKyc(kycFromStatus(renter.kyc_status));
             } else {
               const mobile = last10(phone);
               if (mobile) {
@@ -918,10 +923,8 @@ export default function App() {
                       dob: r.date_of_birth || current.dob,
                       address: r.address || r.present_address || current.address,
                     }));
-                    const kycStatus = String(r.kyc_status || '').toLowerCase();
-                    if (kycStatus.includes('approv') || kycStatus.includes('verif')) {
-                      setKyc({ selfie: true, front: true, back: true });
-                    }
+                    setStoredRider(r);
+                    setKyc(kycFromStatus(r.kyc_status));
                   })
                   .catch(() => {});
               }
@@ -954,31 +957,7 @@ export default function App() {
         />
       ) : (
         <View style={styles.stage}>
-          <HomeScreen
-            selectedZone={selectedZone}
-            calendarTriggerTick={calendarTriggerTick}
-            onOpenLocation={() => setLocationOpen(true)}
-            onOpenMyRide={() => navigateProtected('rides')}
-            onOpenScan={() => navigateProtected('scan')}
-            onOpenProfile={() => navigateProtected('profile')}
-            onOpenWallet={openWallet}
-            onOpenActiveRide={(activeItem) => openActiveRide(activeItem)}
-            onOpenVehicleList={() => setScreen('vehicleList')}
-            onSearchVehicles={(tripPayload) => {
-              setTrip(tripPayload);
-              setPayBackTo('vehicle');
-              setScreen('vehicleList');
-            }}
-            onOpenVehicle={(next) => {
-              setVehicle(next);
-              setVehicleFrom('home');
-              setScreen('vehicle');
-            }}
-            onOpenNotifications={() => setScreen('notifications')}
-            onOpenInsights={() => setScreen('insights')}
-            onOpenBms={() => setScreen('bms')}
-            hasUnread={notes.some((item) => !item.read)}
-          />
+          {home}
         </View>
       )}
       {walletIntro ? (
@@ -1008,7 +987,7 @@ export default function App() {
 const styles = StyleSheet.create({
   stage: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
   },
   cover: {
     position: 'absolute',

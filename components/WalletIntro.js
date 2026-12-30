@@ -1,5 +1,8 @@
+import { TabBar } from './ui';
+import { colors } from '../theme';
 import { useEffect, useRef, useState } from 'react';
-import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const TIMING = { duration: 780, easing: EASE, reduceMotion: ReduceMotion.Never };
 const WALLET_ART = require('../assets/wallet/intro-wallet.png');
@@ -31,7 +34,7 @@ export default function WalletIntro({
   onDone,
 }) {
   const insets = useSafeAreaInsets();
-  const barH = Math.max(insets.bottom, 8) + 48;
+  const barH = Math.max(insets.bottom, 10) + 84;
   const sheetH = useSharedValue(0);
   const progress = useSharedValue(0);
   const iconY = useSharedValue(280);
@@ -113,7 +116,7 @@ export default function WalletIntro({
 
   return (
     <View pointerEvents="box-none" style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View
         pointerEvents="none"
         style={[styles.sheet, { bottom: barH }]}
@@ -144,36 +147,16 @@ export default function WalletIntro({
         </Animated.View>
       </Animated.View>
 
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        <Pressable style={styles.tab} onPress={() => leave(onOpenHome)}>
-          <Ionicons name={active === 'home' ? 'home' : 'home-outline'} size={22} color={active === 'home' ? PURPLE : '#8A8A8A'} />
-          <Text style={[styles.tabLabel, active === 'home' && styles.tabLabelActive]}>Home</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={() => leave(onOpenMyRide)}>
-          <Ionicons name={active === 'rides' ? 'bicycle' : 'bicycle-outline'} size={22} color={active === 'rides' ? PURPLE : '#8A8A8A'} />
-          <Text style={[styles.tabLabel, active === 'rides' && styles.tabLabelActive]}>My Rides</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={() => leave(onOpenScan)}>
-          <View style={styles.scanButton}>
-            <Ionicons name="scan-outline" size={26} color="#FFFFFF" />
-            <Ionicons name="qr-code" size={12} color="#FFFFFF" style={styles.scanQr} />
-          </View>
-          <Text style={[styles.tabLabel, active === 'scan' && styles.tabLabelActive]}>Scan</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={goWallet}>
-          <Ionicons name="wallet" size={22} color={PURPLE} />
-          <Text style={[styles.tabLabel, styles.tabLabelActive]}>Wallet</Text>
-        </Pressable>
-        <Pressable style={styles.tab} onPress={() => leave(onOpenProfile)}>
-          <Ionicons name={active === 'profile' ? 'person' : 'person-outline'} size={22} color={active === 'profile' ? PURPLE : '#8A8A8A'} />
-          <Text style={[styles.tabLabel, active === 'profile' && styles.tabLabelActive]}>Profile</Text>
-        </Pressable>
+      <View style={[styles.introBar, { height: barH }]}>
+        <TabBar active="wallet" handlers={{ home: () => leave(onOpenHome), rides: () => leave(onOpenMyRide), scan: () => leave(onOpenScan), profile: () => leave(onOpenProfile) }} />
+        <Pressable accessibilityLabel="Open wallet" onPress={goWallet} style={[StyleSheet.absoluteFill, { left: '60%', right: '20%', zIndex: 30 }]} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  introBar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.background },
   root: {
     position: 'absolute',
     top: 0,
@@ -188,7 +171,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     overflow: 'hidden',
   },
   purple: {
@@ -228,7 +211,7 @@ const styles = StyleSheet.create({
   speedDash: {
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
   },
   speedDashLong: {
     width: 56,
@@ -249,7 +232,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-around',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderTopWidth: 1,
     borderTopColor: '#F0F0F0',
     paddingTop: 8,
@@ -262,7 +245,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 11,
-    color: '#8A8A8A',
+    color: colors.textMuted,
     fontWeight: '500',
   },
   tabLabelActive: {

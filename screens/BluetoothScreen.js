@@ -1,5 +1,8 @@
+import { colors } from '../theme';
+import { Hero } from '../components/ui';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View, ScrollView } from 'react-native';
+import { Text } from '../theme/Text';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,7 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 
 const NEARBY = [
   {
@@ -64,20 +67,15 @@ export default function BluetoothScreen({ onBack, onUnlock }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable hitSlop={8} style={styles.back} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color="#1C1C1C" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Bluetooth</Text>
-        <View style={styles.headerSide} />
-      </View>
+      <StatusBar style="light" />
+      <Hero title="Bluetooth" onBack={onBack} />
 
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
         <View style={styles.markWrap}>
           <Animated.View style={[styles.ring, ringStyle]} />
           <View style={styles.mark}>
-            <Ionicons name="bluetooth" size={26} color="#FFFFFF" />
+            <Ionicons name="bluetooth" size={26} color={colors.white} />
           </View>
         </View>
         <Text style={styles.title}>{searching ? 'Looking nearby' : 'Scooters next to you'}</Text>
@@ -106,6 +104,7 @@ export default function BluetoothScreen({ onBack, onUnlock }) {
           ))
         )}
       </View>
+      </ScrollView>
 
       {!searching ? (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
@@ -121,7 +120,7 @@ export default function BluetoothScreen({ onBack, onUnlock }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F7F7F8',
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: 16,
@@ -134,12 +133,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 17,
     fontWeight: '700',
   },
@@ -174,7 +173,7 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: 8,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 24,
     fontWeight: '800',
     textAlign: 'center',
@@ -186,19 +185,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   list: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 16,
     paddingTop: 22,
   },
   wait: {
     textAlign: 'center',
-    color: '#8A8496',
+    color: colors.textMuted,
     fontSize: 14,
     fontWeight: '600',
   },
   card: {
     marginBottom: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 22,
     padding: 12,
     flexDirection: 'row',
@@ -220,7 +219,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   name: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -240,7 +239,7 @@ const styles = StyleSheet.create({
   again: {
     height: 52,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },

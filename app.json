@@ -74,6 +74,15 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Evegah requires camera access to scan vehicle QR codes to start rides and capture KYC verification documents.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "extra": {

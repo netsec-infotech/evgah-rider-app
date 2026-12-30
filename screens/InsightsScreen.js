@@ -1,5 +1,7 @@
+import { colors } from '../theme';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import Animated from 'react-native-reanimated';
@@ -7,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardEnter } from '../utils/cardEnter';
 import { apiGet } from '../services/api';
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 const MONTHS = [
   { month: 'Jan', amount: 150 },
   { month: 'Feb', amount: 220 },
@@ -58,7 +60,7 @@ export default function InsightsScreen({ onBack }) {
       <StatusBar style="dark" />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable hitSlop={8} style={styles.back} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color="#1C1C1C" />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Insights</Text>
         <View style={styles.headerSide} />
@@ -120,7 +122,7 @@ export default function InsightsScreen({ onBack }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F7F7F8',
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: 16,
@@ -133,12 +135,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 17,
     fontWeight: '700',
   },
@@ -159,7 +161,7 @@ const styles = StyleSheet.create({
   },
   carbon: {
     marginTop: 8,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 36,
     fontWeight: '800',
   },
@@ -171,7 +173,7 @@ const styles = StyleSheet.create({
   stats: {
     marginTop: 12,
     marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     paddingVertical: 16,
     flexDirection: 'row',
@@ -182,13 +184,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statValue: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 20,
     fontWeight: '800',
   },
   statLabel: {
     marginTop: 2,
-    color: '#8A8496',
+    color: colors.textMuted,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -201,18 +203,18 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 10,
     marginHorizontal: 20,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 16,
     fontWeight: '700',
   },
   card: {
     marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 24,
     padding: 16,
   },
   spent: {
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 28,
     fontWeight: '800',
   },
@@ -249,7 +251,7 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     marginTop: 8,
-    color: '#8A8496',
+    color: colors.textMuted,
     fontSize: 11,
     fontWeight: '700',
   },

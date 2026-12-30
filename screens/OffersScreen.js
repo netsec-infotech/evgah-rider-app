@@ -1,14 +1,8 @@
+import { colors as themeColors } from '../theme';
+import { Hero, IconButton, Loading, StateView } from '../components/ui';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Dimensions,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Dimensions, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -33,7 +27,7 @@ import { apiGet } from '../services/api';
 const { width: SCREEN_W } = Dimensions.get('window');
 const GRID_GAP = 14;
 const CARD_W = Math.floor((SCREEN_W - 32 - GRID_GAP) / 2);
-const PURPLE = '#4A168C';
+const PURPLE = themeColors.primary;
 const PURPLE_DARK = '#2A0B52';
 
 const POPUP_CARD_W = 280;
@@ -46,166 +40,18 @@ const CELL_H = POPUP_CARD_H / FOIL_ROWS;
 const BRUSH_RADIUS = 38;
 const UNLOCK_THRESHOLD = 0.45;
 
-const INITIAL_COUPONS = [
-  {
-    id: 'evegah-navratri-fest',
-    brand: 'Evegah Navratri Fest',
-    logoType: 'navratri',
-    title: 'Flat ₹100 OFF Garba Night Ride',
-    expiry: 'Expires in 14 days',
-    validTill: 'Valid till 31st October 2026',
-    code: 'NAVRATRI100',
-    about:
-      'Celebrate Navratri with zero parking hassle! Hop on an Evegah EV for late-night Garba pandal hopping and get ₹100 OFF.',
-    scratched: false,
-    scratchTheme: 'royalPurple',
-  },
-  {
-    id: 'evegah-diwali-fest',
-    brand: 'Evegah Diwali Fest',
-    logoType: 'diwali',
-    title: '₹200 Free Festive Ride Credits',
-    expiry: 'Expires in 18 days',
-    validTill: 'Valid till 15th November 2026',
-    code: 'DIWALI200',
-    about:
-      'Light up your city rides this Diwali! Unlock ₹200 festive ride credits valid on all Evegah Daily & Weekly EV plans.',
-    scratched: false,
-    scratchTheme: 'deepIndigo',
-  },
-  {
-    id: 'evegah-first-ride',
-    brand: 'Evegah First Ride',
-    logoType: 'first',
-    title: 'Flat ₹50 OFF on First Ride',
-    expiry: 'Expires in 25 days',
-    validTill: 'Valid till 31st October 2026',
-    code: 'FIRST50',
-    about:
-      'Welcome to Evegah! Enjoy a flat ₹50 instant discount on your very first electric scooter ride across any Evegah zone.',
-    scratched: true,
-    scratchTheme: null,
-  },
-  {
-    id: 'evegah-weekend-pass',
-    brand: 'Evegah Weekend Fest',
-    logoType: 'weekend',
-    title: 'Flat ₹75 OFF on 2-Day Pass',
-    expiry: 'Expires in 12 days',
-    validTill: 'Valid till 31st October 2026',
-    code: 'WEEKEND75',
-    about:
-      'Plan a weekend city getaway with unlimited battery swaps and flat ₹75 OFF on any 48-hour Evegah Pro or City booking.',
-    scratched: false,
-    scratchTheme: 'royalPurple',
-  },
-  {
-    id: 'evegah-winter-ride',
-    brand: 'Evegah Winter Ride',
-    logoType: 'winter',
-    title: 'Flat ₹40 OFF Winter Rides',
-    expiry: 'Expires in 20 days',
-    validTill: 'Valid till 30th November 2026',
-    code: 'WINTER40',
-    about:
-      'Breeze through crisp winter mornings on an Evegah Mink or City electric scooter with flat ₹40 OFF on daily rentals.',
-    scratched: true,
-    scratchTheme: null,
-  },
-  {
-    id: 'evegah-green-monthly',
-    brand: 'Evegah Green Pass',
-    logoType: 'eco',
-    title: 'Flat ₹150 OFF Monthly Plan',
-    expiry: 'Expires in 28 days',
-    validTill: 'Valid till 30th November 2026',
-    code: 'ECO150',
-    about:
-      'Switch to 100% electric daily commuting and save ₹150 instantly on your 30-day Evegah Monthly subscription.',
-    scratched: false,
-    scratchTheme: 'deepIndigo',
-  },
-  {
-    id: 'evegah-monsoon-ride',
-    brand: 'Evegah All-Weather',
-    logoType: 'monsoon',
-    title: 'Flat ₹60 OFF Daily EV Plan',
-    expiry: 'Expires in 19 days',
-    validTill: 'Valid till 31st October 2026',
-    code: 'EVGRIDE60',
-    about:
-      'IP67 water-resistant battery and high-grip tyres built for Indian roads. Use code EVGRIDE60 on your next 24-hour ride.',
-    scratched: true,
-    scratchTheme: null,
-  },
-  {
-    id: 'evegah-campus-fest',
-    brand: 'Evegah Campus Pass',
-    logoType: 'campus',
-    title: '25% OFF for College Riders',
-    expiry: 'Expires in 23 days',
-    validTill: 'Valid till 31st October 2026',
-    code: 'CAMPUS25',
-    about:
-      'Special student mobility offer! Ride between campus, hostel, and cafes on Evegah Fly with 25% OFF every ride.',
-    scratched: true,
-    scratchTheme: null,
-  },
-];
 
-const APPLY_OFFERS = [
-  {
-    id: 'first50',
-    title: 'Flat ₹50 OFF on First Evegah Ride',
-    subtitle: 'Use code FIRST50',
-    code: 'FIRST50',
-    bullets: [
-      'Valid for your first Evegah electric scooter booking.',
-      'Applicable on Hourly, Daily & Monthly EV plans.',
-    ],
-  },
-  {
-    id: 'navratri100',
-    title: 'Navratri Fest • Flat ₹100 OFF',
-    subtitle: 'Use code NAVRATRI100',
-    code: 'NAVRATRI100',
-    bullets: [
-      'Special festive coupon for Navratri & Garba night rides.',
-      'Includes free battery swap at any 24/7 Evegah Zone.',
-    ],
-  },
-  {
-    id: 'diwali200',
-    title: 'Diwali Dhamaka • ₹200 OFF on Multi-Day Plan',
-    subtitle: 'Use code DIWALI200',
-    code: 'DIWALI200',
-    bullets: [
-      'Festive reward coupon on 2-day or Weekly EV bookings.',
-      'Applicable across Evegah Fly, Mink, City & Pro fleet.',
-    ],
-  },
-  {
-    id: 'winter40',
-    title: 'Winter Morning Ride • Flat ₹40 OFF above ₹149',
-    subtitle: 'Use code WINTER40',
-    code: 'WINTER40',
-    bullets: [
-      'Personalised Evegah winter ride offer for you.',
-      'Applicable on ride bookings worth ₹149 or above.',
-    ],
-  },
-];
 
 function BrandLogo({ type, size = 46 }) {
   const configs = {
-    first: { bg: '#F3E8FF', border: '#DDD6FE', icon: 'flash', color: PURPLE, tag: 'FIRST' },
-    navratri: { bg: '#FEF3C7', border: '#FDE68A', icon: 'sparkles', color: '#D97706', tag: 'FEST' },
-    winter: { bg: '#EDE9FE', border: '#DDD6FE', icon: 'snow', color: '#5B21B6', tag: 'WINTER' },
-    diwali: { bg: '#FAE8FF', border: '#F5D0FE', icon: 'flame', color: '#9333EA', tag: 'DIWALI' },
+    first: { bg: themeColors.tintStrong, border: themeColors.tintBorder, icon: 'flash', color: PURPLE, tag: 'FIRST' },
+    navratri: { bg: themeColors.warningBg, border: themeColors.warningBorder, icon: 'sparkles', color: themeColors.warning, tag: 'FEST' },
+    winter: { bg: themeColors.tintStrong, border: themeColors.tintBorder, icon: 'snow', color: themeColors.accent, tag: 'WINTER' },
+    diwali: { bg: '#FAE8FF', border: '#F5D0FE', icon: 'flame', color: themeColors.violet, tag: 'DIWALI' },
     weekend: { bg: '#FCE7F3', border: '#FBCFE8', icon: 'bicycle', color: '#9D174D', tag: 'PASS' },
-    monsoon: { bg: '#ECFDF5', border: '#A7F3D0', icon: 'shield-checkmark', color: '#059669', tag: 'RIDE' },
+    monsoon: { bg: themeColors.successBg, border: themeColors.successBorder, icon: 'shield-checkmark', color: themeColors.success, tag: 'RIDE' },
     campus: { bg: '#EEF2FF', border: '#C7D2FE', icon: 'school', color: '#4338CA', tag: 'CAMPUS' },
-    eco: { bg: '#DCFCE7', border: '#BBF7D0', icon: 'leaf', color: '#15803D', tag: 'GREEN' },
+    eco: { bg: '#DCFCE7', border: '#BBF7D0', icon: 'leaf', color: themeColors.successStrong, tag: 'GREEN' },
   };
   const cfg = configs[type] || configs.first;
 
@@ -235,7 +81,7 @@ function BrandLogo({ type, size = 46 }) {
 function GridScratchCardPreview({ theme, onPress }) {
   const isPurple = theme === 'royalPurple';
   const colors = isPurple
-    ? ['#6B21A8', '#4A168C', '#2E0E56']
+    ? [themeColors.accent, themeColors.primary, '#2E0E56']
     : ['#4338CA', '#312E81', '#1E1B4B'];
 
   return (
@@ -467,7 +313,7 @@ function PopupScratchFoilOverlay({ theme, onComplete }) {
                         : isPurple
                         ? altShade
                           ? '#5B1A91'
-                          : '#4A168C'
+                          : themeColors.primary
                         : altShade
                         ? '#3B349E'
                         : '#312E81',
@@ -576,7 +422,9 @@ function PopupScratchFoilOverlay({ theme, onComplete }) {
 
 export default function OffersScreen({ onBack }) {
   const insets = useSafeAreaInsets();
-  const [coupons, setCoupons] = useState(INITIAL_COUPONS);
+  const [coupons, setCoupons] = useState([]);
+  const [loadState, setLoadState] = useState('loading');
+  const [reloadTick, setReloadTick] = useState(0);
   const [selectedCouponId, setSelectedCouponId] = useState(null);
   const [justRevealedId, setJustRevealedId] = useState(null);
   const [applySheetOpen, setApplySheetOpen] = useState(false);
@@ -590,6 +438,7 @@ export default function OffersScreen({ onBack }) {
         if (!mounted) return;
         const list = res?.data || (Array.isArray(res) ? res : []);
         const active = list.filter((c) => String(c.status || '').toLowerCase() === 'active');
+        setLoadState('ready');
         if (active.length > 0) {
           const themes = ['royalPurple', 'deepIndigo', 'sunsetGold', 'emeraldGreen'];
           const logos = ['navratri', 'diwali', 'first', 'weekend'];
@@ -597,25 +446,25 @@ export default function OffersScreen({ onBack }) {
             id: String(c.id || c.code),
             brand: c.applicable_on || 'Evegah EV Rides',
             logoType: logos[idx % logos.length],
-            title: c.title || `Flat ₹${parseFloat(c.discount_value || 50)} OFF`,
+            title: c.title || `Flat ₹${parseFloat(c.discount_value || 0)} OFF`,
             expiry: c.end_date ? `Valid till ${new Date(c.end_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Active Offer',
             validTill: c.end_date ? `Valid till ${new Date(c.end_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Valid for all riders',
             code: c.code,
-            about: c.description || `Get instant discount of ₹${parseFloat(c.discount_value || 50)} on your ride bookings above ₹${parseFloat(c.min_order || 0)}.`,
+            about: c.description || `Get instant discount of ₹${parseFloat(c.discount_value || 0)} on your ride bookings above ₹${parseFloat(c.min_order || 0)}.`,
             scratched: idx === 0, // reveal first coupon as unlocked
             scratchTheme: themes[idx % themes.length],
           }));
           setCoupons(mapped);
         }
       })
-      .catch((err) => {
-        console.warn('OffersScreen coupons fetch notice:', err.message);
+      .catch(() => {
+        if (mounted) setLoadState('error');
       });
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   const selectedCoupon =
     coupons.find((c) => c.id === selectedCouponId) || null;
@@ -667,34 +516,31 @@ export default function OffersScreen({ onBack }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable hitSlop={10} style={styles.backBtn} onPress={onBack}>
-          <Ionicons name="arrow-back" size={20} color="#1C1C1E" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Your Evegah Coupons</Text>
-        <Pressable
-          hitSlop={8}
-          style={styles.applyPopupTrigger}
-          onPress={() => setApplySheetOpen(true)}
-        >
-          <Ionicons name="pricetag" size={14} color={PURPLE} />
-          <Text style={styles.applyPopupTriggerText}>All Offers</Text>
-        </Pressable>
-      </View>
+      <StatusBar style="light" />
+      <Hero
+        title="Coupons & offers"
+        onBack={onBack}
+        right={coupons.length ? <IconButton icon="pricetag-outline" label="All offers" onPress={() => setApplySheetOpen(true)} /> : null}
+      />
 
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: insets.bottom + 32 },
         ]}
       >
-        <View style={styles.sectionDividerRow}>
-          <Text style={styles.sectionDividerTitle}>EVEGAH RIDE COUPONS</Text>
-        </View>
+        {loadState === 'loading' ? <Loading label="Loading offers" /> : null}
+        {loadState === 'error' ? (
+          <StateView tone="error" icon="cloud-offline-outline" title="Couldn't load offers" action="Try again" onAction={() => { setLoadState('loading'); setReloadTick((t) => t + 1); }} />
+        ) : null}
+        {loadState === 'ready' && !coupons.length ? <StateView icon="pricetag-outline" title="No offers right now" message="New coupons will show up here." /> : null}
+        {coupons.length ? (
+          <View style={styles.sectionDividerRow}>
+            <Text style={styles.sectionDividerTitle}>EVEGAH RIDE COUPONS</Text>
+          </View>
+        ) : null}
 
         <View style={styles.grid}>
           {coupons.map((coupon) => {
@@ -741,7 +587,7 @@ export default function OffersScreen({ onBack }) {
                 <View style={styles.viewDetailsRow}>
                   <Text style={styles.viewDetailsText}>View details</Text>
                   <View style={styles.viewDetailsArrowCircle}>
-                    <Ionicons name="arrow-forward" size={11} color="#FFFFFF" />
+                    <Ionicons name="arrow-forward" size={11} color={themeColors.white} />
                   </View>
                 </View>
               </Pressable>
@@ -794,7 +640,7 @@ export default function OffersScreen({ onBack }) {
               onPress={() => setSelectedCouponId(null)}
               style={styles.popupCloseTopRight}
             >
-              <Ionicons name="close" size={24} color="#FFFFFF" />
+              <Ionicons name="close" size={24} color={themeColors.white} />
             </Pressable>
           </View>
 
@@ -822,9 +668,9 @@ export default function OffersScreen({ onBack }) {
                       style={[
                         styles.rewardPopupCodePill,
                         !selectedCoupon.scratched && {
-                          backgroundColor: '#F3E8FF',
+                          backgroundColor: themeColors.tintStrong,
                           borderStyle: 'dashed',
-                          borderColor: '#A855F7',
+                          borderColor: themeColors.violet,
                         },
                       ]}
                     >
@@ -832,7 +678,7 @@ export default function OffersScreen({ onBack }) {
                         style={[
                           styles.rewardPopupCodePillText,
                           !selectedCoupon.scratched && {
-                            color: '#7C3AED',
+                            color: themeColors.violet,
                             letterSpacing: 2,
                             fontWeight: '800',
                           },
@@ -993,7 +839,7 @@ export default function OffersScreen({ onBack }) {
               onPress={() => setApplySheetOpen(false)}
               style={styles.floatingCloseBtn}
             >
-              <Ionicons name="close" size={22} color="#FFFFFF" />
+              <Ionicons name="close" size={22} color={themeColors.white} />
             </Pressable>
           </View>
 
@@ -1014,7 +860,7 @@ export default function OffersScreen({ onBack }) {
               <View style={styles.applyOuterContainer}>
                 <Text style={styles.applyGroupTitle}>Evegah Ride Coupons</Text>
 
-                {APPLY_OFFERS.map((offer) => {
+                {coupons.map((c) => ({ id: c.id, title: c.title, subtitle: `Use code ${c.code}`, code: c.code, bullets: [c.about, c.validTill].filter(Boolean) })).map((offer) => {
                   const isOpen = expandedOffers[offer.id] !== false;
                   return (
                     <View key={offer.id} style={styles.applyCouponCard}>
@@ -1052,7 +898,7 @@ export default function OffersScreen({ onBack }) {
                         <Ionicons
                           name={isOpen ? 'chevron-up' : 'chevron-down'}
                           size={18}
-                          color="#6B7280"
+                          color={themeColors.textMuted}
                         />
                       </Pressable>
 
@@ -1066,7 +912,7 @@ export default function OffersScreen({ onBack }) {
                                   <Ionicons
                                     name="checkmark"
                                     size={11}
-                                    color="#FFFFFF"
+                                    color={themeColors.white}
                                   />
                                 </View>
                                 <Text style={styles.applyBulletText}>
@@ -1095,7 +941,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F6F5FA',
   },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: themeColors.white,
     paddingHorizontal: 16,
     paddingBottom: 14,
     flexDirection: 'row',
@@ -1109,8 +955,8 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 19,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
+    borderColor: themeColors.border,
+    backgroundColor: themeColors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1127,9 +973,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: themeColors.tintStrong,
     borderWidth: 1,
-    borderColor: '#DDD6FE',
+    borderColor: themeColors.tintBorder,
   },
   applyPopupTriggerText: {
     fontSize: 12,
@@ -1159,7 +1005,7 @@ const styles = StyleSheet.create({
     width: CARD_W,
     height: 204,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: themeColors.white,
     borderWidth: 1,
     borderColor: '#EAE4F2',
     overflow: 'hidden',
@@ -1369,7 +1215,7 @@ const styles = StyleSheet.create({
     height: 30,
     borderBottomLeftRadius: 8,
     borderBottomRightRadius: 8,
-    backgroundColor: '#7E22CE',
+    backgroundColor: themeColors.accent,
     borderWidth: 2,
     borderColor: '#FACC15',
     padding: 4,
@@ -1458,7 +1304,7 @@ const styles = StyleSheet.create({
     height: POPUP_CARD_H,
     borderRadius: 28,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: themeColors.black,
     shadowOffset: { width: 0, height: 14 },
     shadowOpacity: 0.35,
     shadowRadius: 24,
@@ -1469,14 +1315,14 @@ const styles = StyleSheet.create({
     width: POPUP_CARD_W,
     height: POPUP_CARD_H,
     borderRadius: 28,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: themeColors.white,
     paddingHorizontal: 22,
     paddingVertical: 24,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     borderWidth: 2,
-    borderColor: '#F3E8FF',
+    borderColor: themeColors.tintStrong,
   },
   rewardPopupBrand: {
     marginTop: 8,
@@ -1512,7 +1358,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 12,
     fontWeight: '500',
-    color: '#8A8496',
+    color: themeColors.textMuted,
   },
   confettiDot: {
     position: 'absolute',
@@ -1521,7 +1367,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   popupFoilOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 28,
     overflow: 'hidden',
     zIndex: 5,
@@ -1539,7 +1385,7 @@ const styles = StyleSheet.create({
     height: CELL_H + 0.5,
   },
   foilCenterDecor: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
@@ -1564,7 +1410,7 @@ const styles = StyleSheet.create({
   foilMainTitle: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: themeColors.white,
     letterSpacing: -0.3,
   },
   foilSubTitle: {
@@ -1635,7 +1481,7 @@ const styles = StyleSheet.create({
   congratsBannerText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: themeColors.white,
   },
   scratchPromptFooter: {
     paddingHorizontal: 18,
@@ -1661,7 +1507,7 @@ const styles = StyleSheet.create({
   scratchPromptTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: themeColors.white,
   },
   scratchPromptSub: {
     marginTop: 2,
@@ -1670,7 +1516,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.8)',
   },
   couponDetailsSheet: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: themeColors.white,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
     paddingHorizontal: 20,
@@ -1723,7 +1569,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: themeColors.tintStrong,
   },
   tapToCopyText: {
     fontSize: 12,
@@ -1741,7 +1587,7 @@ const styles = StyleSheet.create({
   claimPurpleBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: themeColors.white,
   },
   applyModalBackdrop: {
     flex: 1,
@@ -1791,7 +1637,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   applyCouponCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: themeColors.white,
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
@@ -1811,7 +1657,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   purplePercentSymbol: {
-    color: '#FFFFFF',
+    color: themeColors.white,
     fontSize: 16,
     fontWeight: '900',
   },

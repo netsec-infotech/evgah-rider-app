@@ -1,5 +1,7 @@
+import { colors } from '../theme';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const PURPLE = '#4A168C';
+const PURPLE = colors.primary;
 const FALLBACK = require('../assets/home/vehicle-city.png');
 const STEPS = ['Code read', 'Near the scooter', 'Opening the lock'];
 
@@ -53,11 +55,11 @@ export default function UnlockingScreen({ scooter, onBack, onStart }) {
       <StatusBar style="dark" />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable hitSlop={8} style={styles.back} onPress={onBack}>
-          <Ionicons name="chevron-back" size={20} color="#1C1C1C" />
+          <Ionicons name="chevron-back" size={20} color={colors.text} />
         </Pressable>
       </View>
 
-      <View style={styles.body}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={[styles.art, { backgroundColor: tint }]}>
           <Image source={image} style={styles.scooter} contentFit="contain" />
         </View>
@@ -68,11 +70,11 @@ export default function UnlockingScreen({ scooter, onBack, onStart }) {
           {!done ? <Animated.View style={[styles.ring, ringStyle]} /> : null}
           {done ? (
             <Animated.View entering={ZoomIn.duration(420).springify()} style={styles.lock}>
-              <Ionicons name="lock-open" size={28} color="#FFFFFF" />
+              <Ionicons name="lock-open" size={28} color={colors.white} />
             </Animated.View>
           ) : (
             <View style={styles.lock}>
-              <Ionicons name="lock-closed" size={28} color="#FFFFFF" />
+              <Ionicons name="lock-closed" size={28} color={colors.white} />
             </View>
           )}
         </View>
@@ -88,14 +90,14 @@ export default function UnlockingScreen({ scooter, onBack, onStart }) {
             return (
               <View key={label} style={styles.step}>
                 <View style={[styles.dot, state === 'done' && styles.dotDone, state === 'now' && styles.dotNow]}>
-                  {state === 'done' ? <Ionicons name="checkmark" size={12} color="#FFFFFF" /> : null}
+                  {state === 'done' ? <Ionicons name="checkmark" size={12} color={colors.white} /> : null}
                 </View>
                 <Text style={[styles.stepText, state !== 'wait' && styles.stepTextOn]}>{label}</Text>
               </View>
             );
           })}
         </View>
-      </View>
+      </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {done ? (
@@ -125,7 +127,7 @@ export default function UnlockingScreen({ scooter, onBack, onStart }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F7F7F8',
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: 16,
@@ -134,12 +136,13 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   body: {
-    flex: 1,
+    flexGrow: 1,
+    paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
@@ -158,13 +161,13 @@ const styles = StyleSheet.create({
   },
   name: {
     marginTop: 16,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 22,
     fontWeight: '800',
   },
   id: {
     marginTop: 4,
-    color: '#8A8496',
+    color: colors.textMuted,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.4,
@@ -193,7 +196,7 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: 18,
-    color: '#1C1C1C',
+    color: colors.text,
     fontSize: 28,
     fontWeight: '800',
   },
@@ -205,7 +208,7 @@ const styles = StyleSheet.create({
   steps: {
     marginTop: 28,
     alignSelf: 'stretch',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 20,
     paddingVertical: 6,
     paddingHorizontal: 16,
@@ -234,12 +237,12 @@ const styles = StyleSheet.create({
     backgroundColor: PURPLE,
   },
   stepText: {
-    color: '#A39AAD',
+    color: colors.textSubtle,
     fontSize: 15,
     fontWeight: '600',
   },
   stepTextOn: {
-    color: '#1C1C1C',
+    color: colors.text,
   },
   footer: {
     paddingHorizontal: 16,
@@ -254,13 +257,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   startText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 16,
     fontWeight: '700',
   },
   wait: {
     textAlign: 'center',
-    color: '#8A8496',
+    color: colors.textMuted,
     fontSize: 13,
     fontWeight: '600',
   },

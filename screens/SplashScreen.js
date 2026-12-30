@@ -1,11 +1,7 @@
+import { colors } from '../theme';
 import React, { useEffect, useRef } from 'react';
-import {
-  Dimensions,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -131,7 +127,7 @@ export default function SplashScreen({ onFinish }) {
       <StatusBar style="light" translucent backgroundColor="transparent" />
 
       {/* Video Background with muted volume */}
-      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <VideoView
           player={player}
           style={styles.videoPlayer}
@@ -144,7 +140,7 @@ export default function SplashScreen({ onFinish }) {
         <LinearGradient
           colors={['rgba(8, 4, 20, 0.65)', 'rgba(8, 4, 20, 0.15)', 'rgba(8, 4, 20, 0.75)']}
           locations={[0, 0.45, 1]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
       </View>
 
@@ -232,7 +228,7 @@ const styles = StyleSheet.create({
     backdropFilter: 'blur(10px)',
   },
   skipButtonText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.5,

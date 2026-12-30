@@ -1,14 +1,8 @@
+import { colors } from '../theme';
+import { Hero } from '../components/ui';
 import React from 'react';
-import {
-  Dimensions,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Dimensions, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../theme/Text';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -21,9 +15,9 @@ import { SUPPORT_MOBILE, SUPPORT_TOLL_FREE, callSupportMobile, callTollFree } fr
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
-const PURPLE_MAIN = '#6B21A8';
-const PURPLE_DARK = '#1E1035';
-const TEXT_MUTED = '#64748B';
+const PURPLE_MAIN = colors.accent;
+const PURPLE_DARK = colors.primaryDeep;
+const TEXT_MUTED = colors.textMuted;
 
 const ABOUT_HERO_IMAGE = require('../assets/about/about-hero-banner.png');
 
@@ -40,22 +34,8 @@ export default function AboutScreen({ onBack, onExplore }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
-
-      {/* Top Navigation Bar */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <Pressable
-          hitSlop={12}
-          onPress={onBack}
-          style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
-        >
-          <Ionicons name="arrow-back" size={20} color={PURPLE_DARK} />
-        </Pressable>
-
-        <Text style={styles.topBarTitle}>About Us</Text>
-
-        <View style={styles.topBarSpacer} />
-      </View>
+      <StatusBar style="light" />
+      <Hero title="About Evegah" onBack={onBack} />
 
       <ScrollView
         style={styles.scroll}
@@ -80,7 +60,7 @@ export default function AboutScreen({ onBack, onExplore }) {
           {/* 100% Electric */}
           <View style={styles.pillarItem}>
             <View style={[styles.pillarIconCircle, styles.pillarGreenBg]}>
-              <Ionicons name="leaf" size={20} color="#16A34A" />
+              <Ionicons name="leaf" size={20} color={colors.success} />
             </View>
             <Text style={styles.pillarTitle}>100% Electric</Text>
             <Text style={styles.pillarSub}>Zero Emissions</Text>
@@ -91,7 +71,7 @@ export default function AboutScreen({ onBack, onExplore }) {
           {/* Sustainable */}
           <View style={styles.pillarItem}>
             <View style={[styles.pillarIconCircle, styles.pillarPurpleBg]}>
-              <Ionicons name="flash" size={20} color="#7C3AED" />
+              <Ionicons name="flash" size={20} color={colors.violet} />
             </View>
             <Text style={styles.pillarTitle}>Sustainable</Text>
             <Text style={styles.pillarSub}>Lower CO₂</Text>
@@ -112,7 +92,7 @@ export default function AboutScreen({ onBack, onExplore }) {
         {/* 3. Our Mission Card */}
         <Animated.View entering={cardEnter(2)} style={styles.infoCard}>
           <View style={styles.infoIconBox}>
-            <MaterialCommunityIcons name="bullseye-arrow" size={28} color="#7C3AED" />
+            <MaterialCommunityIcons name="bullseye-arrow" size={28} color={colors.violet} />
           </View>
           <View style={styles.infoTextBox}>
             <Text style={styles.infoCardTitle}>Our Mission</Text>
@@ -125,7 +105,7 @@ export default function AboutScreen({ onBack, onExplore }) {
         {/* 4. Our Vision Card */}
         <Animated.View entering={cardEnter(3)} style={styles.infoCard}>
           <View style={styles.infoIconBox}>
-            <Ionicons name="eye-outline" size={26} color="#7C3AED" />
+            <Ionicons name="eye-outline" size={26} color={colors.violet} />
           </View>
           <View style={styles.infoTextBox}>
             <Text style={styles.infoCardTitle}>Our Vision</Text>
@@ -205,13 +185,13 @@ export default function AboutScreen({ onBack, onExplore }) {
             ]}
           >
             <LinearGradient
-              colors={['#4A168C', '#6B21A8']}
+              colors={[colors.primary, colors.accent]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.exploreBtnGrad}
             >
               <Text style={styles.exploreBtnText}>Rent an Electric Scooter</Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              <Ionicons name="arrow-forward" size={18} color={colors.white} />
             </LinearGradient>
           </Pressable>
         )}
@@ -265,7 +245,7 @@ export default function AboutScreen({ onBack, onExplore }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
   },
   topBar: {
     flexDirection: 'row',
@@ -273,19 +253,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingBottom: 10,
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
     zIndex: 10,
   },
   backBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({
       ios: {
-        shadowColor: '#000000',
+        shadowColor: colors.black,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 5,
@@ -318,7 +298,7 @@ const styles = StyleSheet.create({
     width: SCREEN_W,
     height: SCREEN_W * (335 / 472),
     overflow: 'hidden',
-    backgroundColor: '#FAF9FE',
+    backgroundColor: colors.background,
   },
   heroImg: {
     width: '100%',
@@ -327,7 +307,7 @@ const styles = StyleSheet.create({
   highlightsCard: {
     marginHorizontal: 16,
     marginTop: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     paddingVertical: 18,
     paddingHorizontal: 10,
@@ -335,10 +315,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.surfaceAlt,
     ...Platform.select({
       ios: {
-        shadowColor: '#6B21A8',
+        shadowColor: colors.accent,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.06,
         shadowRadius: 10,
@@ -365,12 +345,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#E8F7EE',
   },
   pillarPurpleBg: {
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
   },
   pillarTitle: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
     textAlign: 'center',
   },
   pillarSub: {
@@ -382,21 +362,21 @@ const styles = StyleSheet.create({
   pillarDivider: {
     width: 1,
     height: 44,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceAlt,
   },
   infoCard: {
     marginHorizontal: 16,
     marginTop: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.white,
     borderRadius: 18,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: colors.surfaceAlt,
     ...Platform.select({
       ios: {
-        shadowColor: '#6B21A8',
+        shadowColor: colors.accent,
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.05,
         shadowRadius: 8,
@@ -410,7 +390,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 14,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -421,7 +401,7 @@ const styles = StyleSheet.create({
   infoCardTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
     marginBottom: 4,
   },
   infoCardBody: {
@@ -448,7 +428,7 @@ const styles = StyleSheet.create({
   valuesHeading: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.text,
     letterSpacing: -0.2,
   },
   valuesGridRow: {
@@ -464,7 +444,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 54,
     borderRadius: 27,
-    backgroundColor: '#F3E8FF',
+    backgroundColor: colors.tintStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -472,14 +452,14 @@ const styles = StyleSheet.create({
   valueLabel: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#1E293B',
+    color: colors.textStrong,
     textAlign: 'center',
     lineHeight: 15,
   },
   impactCard: {
     marginHorizontal: 16,
     marginTop: 24,
-    backgroundColor: '#FAF5FF',
+    backgroundColor: colors.tint,
     borderRadius: 16,
     paddingVertical: 14,
     paddingHorizontal: 12,
@@ -487,7 +467,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#E9D5FF',
+    borderColor: colors.onPrimarySoft,
   },
   impactCol: {
     flex: 1,
@@ -508,7 +488,7 @@ const styles = StyleSheet.create({
   impactDivider: {
     width: 1,
     height: 30,
-    backgroundColor: '#E9D5FF',
+    backgroundColor: colors.onPrimarySoft,
   },
   exploreBtn: {
     marginHorizontal: 16,
@@ -536,7 +516,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   exploreBtnText: {
-    color: '#FFFFFF',
+    color: colors.white,
     fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.1,
@@ -570,11 +550,11 @@ const styles = StyleSheet.create({
   },
   legalDot: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: colors.borderStrong,
   },
   footerCopyright: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textSubtle,
   },
   bottomWaveAccent: {
     height: 40,
